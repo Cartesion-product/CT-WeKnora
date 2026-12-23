@@ -27,6 +27,11 @@ type DefaultSettings struct {
 	VLMModelID string `json:"vlm_model_id"`
 	// ASRModelID is the default ASR model.
 	ASRModelID string `json:"asr_model_id"`
+	// DeepVisionModelID is the vision model video deep analysis calls. Empty
+	// falls back to each knowledge base's own vision model. It is not part of
+	// ModelSlots: it shares the VLLM type with VLMModelID and is not a default
+	// for the model picker.
+	DeepVisionModelID string `json:"deep_vision_model_id"`
 }
 
 // Normalize trims every ID.
@@ -37,6 +42,7 @@ func (c *DefaultSettings) Normalize() {
 	c.RerankModelID = strings.TrimSpace(c.RerankModelID)
 	c.VLMModelID = strings.TrimSpace(c.VLMModelID)
 	c.ASRModelID = strings.TrimSpace(c.ASRModelID)
+	c.DeepVisionModelID = strings.TrimSpace(c.DeepVisionModelID)
 }
 
 // ModelSlots maps each model-type slot to the capability its model must support. The

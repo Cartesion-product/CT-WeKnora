@@ -46,7 +46,6 @@ async function currentSidebarLinkVisible(p) {
 try {
   assert.equal((await page.goto(origin + '/')).status(), 200);
   await expectTheme(page, false);
-  const masthead = await headerGeometry(page);
   await page.getByRole('switch', { name: '切换到深色' }).click();
   await expectTheme(page, true);
   assert.equal(await page.evaluate(k => localStorage.getItem(k), key), 'dark');
@@ -58,8 +57,9 @@ try {
   assert.equal(new URL(page.url()).pathname, '/docs/01-getting-started/03-quickstart.html');
   assert.match(await page.locator('.VPDoc h1').innerText(), /快速上手/);
   assert.equal(await page.getByRole('link', { name: '文档首页', exact: true }).count(), 0);
-  assert.deepEqual((await headerGeometry(page)).controls, masthead.controls);
-  assert.deepEqual((await headerGeometry(page)).links.map(link => link[0]), ['快速开始', '架构', '功能', 'API', '客户端', '开发', '版本', 'GitHub']);
+  assert.equal(await page.locator('.wk-brand').innerText(), '识渊 SenseDeep');
+  assert.equal(await page.locator('header.wk-header a[href*="github.com"]').count(), 0);
+  assert.deepEqual((await headerGeometry(page)).links.map(link => link[0]), ['快速开始', '架构', '功能', 'API', '客户端', '开发', '版本']);
   assert.equal(await page.locator('.wk-header').evaluate(el => el.getBoundingClientRect().height), 64);
   assert.equal(context.pages().length, 1);
   // Switching distant sections must reveal the selected sidebar item in both directions.
@@ -208,9 +208,9 @@ try {
       await checkVisibleControl(page, '.wk-brand');
       await page.waitForFunction(() => {
         const image = document.querySelector('.wk-brand img');
-        return image?.complete && image.naturalWidth === 945 && image.naturalHeight === 650;
+        return image?.complete && image.naturalWidth > 0 && image.naturalHeight > 0;
       });
-      assert.equal(await page.locator('.wk-brand img').getAttribute('src'), '/docs/_home/brand/weknora-original.png');
+      assert.equal(await page.locator('.wk-brand img').getAttribute('src'), path === '/' ? '/docs/_home/brand/weknora-original.png' : '/docs/sensedeep.svg');
       await checkVisibleControl(page, '.wk-theme-toggle');
     }
   }

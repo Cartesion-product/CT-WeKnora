@@ -405,6 +405,7 @@ const SETTINGS_SECTION_KEYS: Record<Exclude<SettingsSection, 'other' | 'users'>,
     'asynq.shared_concurrency',
     'asynq.wiki_concurrency',
     'model.max_concurrency',
+    'video.deep_analysis_enabled',
   ],
   security: ['ssrf.whitelist', 'sandbox.docker_enabled'],
 }

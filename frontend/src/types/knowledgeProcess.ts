@@ -86,4 +86,11 @@ export interface KnowledgeProcessOverrides {
   // knowledge base's table.
   image_actions?: ImageActionsConfig
   parser_engine_overrides?: Record<string, string>
+  // Per-upload / per-reparse video parse mode. Leave undefined to inherit the
+  // knowledge base default; an explicit 'standard' overrides a deep default.
+  // The upload dialog always sends what it shows, so what the user sees is
+  // what runs even if the KB default changes while the dialog is open.
+  video_parse_mode?: VideoParseMode
 }
+
+export type VideoParseMode = 'standard' | 'deep'

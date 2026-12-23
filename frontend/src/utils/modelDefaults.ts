@@ -1,5 +1,6 @@
 export interface ModelDefaultCandidate {
   id?: string
+  name?: string
   type: string
   status?: string
   is_default?: boolean
@@ -14,6 +15,21 @@ export function modelSupportsType(model: ModelDefaultCandidate, modelType: strin
 
 export function isDefaultModelForType(model: ModelDefaultCandidate, modelType: string): boolean {
   return Boolean(model.default_for?.includes(modelType) || (model.type === modelType && model.is_default))
+}
+
+/** Resolve legacy knowledge bases that stored the provider model name as the ID. */
+export function resolveSavedChatModelId(
+  value: string,
+  models: readonly ModelDefaultCandidate[],
+): string | null {
+  if (!value) return null
+  const byId = models.find(model => model.id === value)
+  if (byId) return byId.type === 'KnowledgeQA' ? value : null
+
+  const matches = models.filter(model =>
+    model.type === 'KnowledgeQA' && model.id && model.name === value,
+  )
+  return matches.length === 1 ? matches[0]?.id ?? null : null
 }
 
 /**

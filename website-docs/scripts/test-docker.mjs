@@ -67,7 +67,7 @@ try {
   assert.equal(redirect.status, 308);
   assert.equal(new URL(redirect.headers.get('location'), origin).origin, origin);
   assert.equal(new URL(redirect.headers.get('location'), origin).pathname, '/docs/');
-  const assets = new Set(['/docs/_home/brand/weknora-original.png', '/docs/_home/product/wiki-browser.png', '/docs/favicon.ico']);
+  const assets = new Set(['/docs/_home/brand/weknora-original.png', '/docs/_home/product/wiki-browser.png', '/docs/favicon.ico', '/docs/sensedeep.svg']);
   for (const path of ['/', '/docs/', '/docs/03-features/14-wiki', '/docs/03-features/14-wiki.html']) {
     const response = await fetch(origin + path);
     assert.equal(response.status, 200, path);
@@ -76,7 +76,7 @@ try {
     assert.equal(response.headers.get('x-frame-options'), 'SAMEORIGIN');
     assert.equal(response.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
     const html = await response.text();
-    assert.match(html, /WeKnora/i, path);
+    assert.match(html, path === '/' ? /WeKnora/i : /SenseDeep/, path);
     for (const [, asset] of html.matchAll(/(?:src|href)="([^"?#]+\.(?:js|css))"/g)) {
       const url = new URL(asset, origin + path);
       if (url.origin === origin) assets.add(url.pathname);

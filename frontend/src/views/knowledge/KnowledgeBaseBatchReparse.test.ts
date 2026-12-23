@@ -9,6 +9,8 @@ type Row = {
   parse_status: string
   summary_status?: string
   description?: string
+  file_name?: string
+  video?: { duration_ms: number; status: string; parse_mode?: string }
 }
 type QueryResult = { success: boolean; data: Row[] }
 type ListQuery = { page: number; page_size: number; folder_path?: string }
@@ -67,15 +69,20 @@ async function setup(t: TestContext, initialRows: Row[] = [row('doc')]) {
     return result.promise
   })
   let holdSubmission = false
-  const submissions: Array<{ kb: string; ids: string[]; result: ReturnType<typeof deferred<{ success: boolean }>> }> = []
-  const batchReparseKnowledge = t.mock.fn((kb: string, ids: string[]) => {
-    const result = deferred<{ success: boolean }>()
-    submissions.push({ kb, ids: [...ids], result })
-    if (!holdSubmission) result.resolve({ success: true })
+  type SubmitResult = { success: boolean; data?: { skipped?: Array<{ id: string }> } }
+  const submissions: Array<{ kb: string; ids: string[]; mode?: string; result: ReturnType<typeof deferred<SubmitResult>> }> = []
+  let submitResponse: SubmitResult = { success: true }
+  const batchReparseKnowledge = t.mock.fn((kb: string, ids: string[], _config?: unknown, mode?: string) => {
+    const result = deferred<SubmitResult>()
+    submissions.push({ kb, ids: [...ids], mode, result })
+    if (!holdSubmission) result.resolve(submitResponse)
     return result.promise
   })
   const messages = { success: t.mock.fn(), error: t.mock.fn(), warning: t.mock.fn(), info: t.mock.fn() }
   const page = f.component(new URL('./KnowledgeBase.vue', import.meta.url), {
+    // uploadSources imports '@/utils', which the test runner cannot resolve; the page
+    // only needs it for uploads.
+    './utils/uploadSources': { filterUploadFiles: (files: unknown) => files },
     'vue-router': { useRoute: () => route, useRouter: () => ({ replace() {} }) },
     'vue-i18n': { useI18n: () => ({ t: (key: string) => key }) },
     'tdesign-vue-next': { MessagePlugin: messages },
@@ -121,6 +128,7 @@ async function setup(t: TestContext, initialRows: Row[] = [row('doc')]) {
   return {
     ...f, ...page, route, hook, queries, submissions, messages, batchQueryKnowledge, batchReparseKnowledge,
     submit, respond,
+    respondToSubmissions(response: SubmitResult) { submitResponse = response },
     setScope(kb: string, folder: string, data: Row[]) { scopes.set(kb + '/' + folder, data) },
     autoReply() { autoReply = true },
     holdSubmission() { holdSubmission = true },
@@ -673,3 +681,52 @@ for (const destination of ['folder', 'knowledge base'] as const) {
     assertBoundedQueries(f.queries)
   })
 }
+
+function video(id: string, durationMs = 60_000): Row {
+  return { ...row(id), file_name: id + '.mp4', video: { duration_ms: durationMs, status: 'completed', parse_mode: 'standard' } }
+}
+
+test('选中视频时先询问解析方式，选定后才提交，并带上所选方式', async t => {
+  const f = await setup(t, [video('clip-a', 90_000), video('clip-b', 30_000), row('doc')])
+
+  await f.submit(['clip-a', 'clip-b', 'doc'])
+
+  assert.equal(f.submissions.length, 0, '选择解析方式之前不应提交')
+  assert.equal(f.vm.batchReparseDialog.visible, true)
+  assert.equal(f.vm.batchReparseDialog.videoCount, 2)
+  assert.equal(f.vm.batchReparseDialog.otherCount, 1)
+  assert.equal(f.vm.batchReparseDialog.totalDurationMs, 120_000)
+
+  await f.vm.onBatchReparseModeConfirm('deep')
+  await flush()
+
+  assert.equal(f.submissions.length, 1)
+  assert.equal(f.submissions[0].mode, 'deep')
+  assert.deepEqual(f.submissions[0].ids.sort(), ['clip-a', 'clip-b', 'doc'])
+  assert.equal(f.vm.batchReparseDialog.visible, false)
+})
+
+test('不含视频的批次直接提交，不带解析方式', async t => {
+  const f = await setup(t, [row('doc-a'), row('doc-b')])
+
+  await f.submit(['doc-a', 'doc-b'])
+
+  assert.equal(f.vm.batchReparseDialog.visible, false)
+  assert.equal(f.submissions.length, 1)
+  assert.equal(f.submissions[0].mode, undefined)
+})
+
+test('深度批次里被跳过的超长视频不标为待处理，并提示是哪几个', async t => {
+  const f = await setup(t, [video('short'), video('too-long', 3_600_000)])
+  f.respondToSubmissions({ success: true, data: { skipped: [{ id: 'too-long' }] } })
+
+  await f.submit(['short', 'too-long'])
+  await f.vm.onBatchReparseModeConfirm('deep')
+  await flush()
+
+  const rows = f.hook.cardList.value
+  assert.equal(rows.find(r => r.id === 'short')?.parse_status, 'pending')
+  assert.equal(rows.find(r => r.id === 'too-long')?.parse_status, 'completed', '未提交的视频保持原状态')
+  const warning = f.messages.warning.mock.calls.map(c => String(c.arguments[0]))
+  assert.ok(warning.includes('videoKnowledge.mode.batchReparse.skippedTooLong'))
+})

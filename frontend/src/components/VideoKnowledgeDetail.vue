@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getVideoDetail, getVideoStatus, getVideoPlaybackUrl, getVideoKeyframeUrl, type VideoDetail, type VideoSegment } from '@/api/knowledge-base/video'
+import VideoDeepDetail from '@/components/video/VideoDeepDetail.vue'
 
 const props = defineProps<{ knowledgeId: string; active: boolean; startMs?: number; segmentId?: string; processingRunId?: string }>()
 const route = useRoute()
@@ -19,6 +20,9 @@ const nextOffset = ref<number | null>(null)
 const moreLoading = ref(false)
 const moreError = ref('')
 const processRun = ref<VideoDetail['run']>(null)
+// Set when the deep view reports it cannot show the published run, so the
+// standard segment list takes over instead of an empty page.
+const deepFallback = ref(false)
 let generation = 0
 let tokenTimer: ReturnType<typeof setTimeout> | undefined
 let statusTimer: ReturnType<typeof setTimeout> | undefined
@@ -27,6 +31,9 @@ let restorePlayback: { time: number; playing: boolean } | null = null
 const segments = computed(() => [...(detail.value?.segments || [])].sort((a, b) => a.start_ms - b.start_ms))
 const activeSegmentId = computed(() => segments.value.find(segment => currentMs.value >= segment.start_ms && currentMs.value < segment.end_ms)?.segment_id)
 const sourceRunId = computed(() => props.processingRunId || (route.query.knowledge_id === props.knowledgeId && typeof route.query.processing_run_id === 'string' ? route.query.processing_run_id : ''))
+// Deep view only for a published run parsed in deep mode; everything else keeps
+// the existing segment list unchanged.
+const deepMode = computed(() => detail.value?.run?.parse_mode === 'deep' && !deepFallback.value)
 const staleSource = computed(() => !!sourceRunId.value && !!detail.value?.asset?.active_run_id && sourceRunId.value !== detail.value.asset.active_run_id)
 
 function formatTime(ms: number): string {
@@ -190,6 +197,7 @@ async function load() {
   statusTimer = undefined
   detail.value = null
   processRun.value = null
+  deepFallback.value = false
   nextOffset.value = null
   moreError.value = ''
   playbackUrl.value = ''
@@ -240,6 +248,8 @@ onBeforeUnmount(() => {
     </div>
     <template v-else-if="detail">
       <div v-if="staleSource" class="video-state video-state--error" role="status">{{ t('videoKnowledge.sourceUpdated') }}</div>
+      <div class="video-layout" :class="{ 'video-layout--deep': deepMode }">
+      <div class="video-layout__player">
       <div class="video-player-wrap">
         <video v-if="playbackUrl" ref="player" class="video-player" :src="playbackUrl" controls preload="metadata"
           @timeupdate="currentMs = ($event.target as HTMLVideoElement).currentTime * 1000"
@@ -258,6 +268,12 @@ onBeforeUnmount(() => {
       <div v-if="detail.asset?.failure_code || processRun?.failure_code" class="video-state video-state--error">
         {{ processRun?.failure_code || detail.asset?.failure_code }}
       </div>
+      </div>
+      <div class="video-layout__body">
+      <VideoDeepDetail v-if="deepMode" :knowledge-id="knowledgeId" :run-id="detail.run?.id" :current-ms="currentMs"
+        :playback-token="playbackToken" :focus-segment-id="referencedSegmentId()"
+        @seek="seek" @unavailable="deepFallback = true" />
+      <template v-else>
       <div class="video-segments-heading">{{ t('videoKnowledge.segments') }} <span>{{ segments.length }}</span></div>
       <div v-if="!segments.length" class="video-state">{{ t('videoKnowledge.noSegments') }}</div>
       <ol v-else class="video-segments">
@@ -287,12 +303,22 @@ onBeforeUnmount(() => {
       <div v-if="nextOffset !== null" class="video-more">
         <t-button variant="outline" :loading="moreLoading" @click="loadMore">{{ t('videoKnowledge.loadMore') }}</t-button>
       </div>
+      </template>
+      </div>
+      </div>
     </template>
   </div>
 </template>
 
 <style scoped>
-.video-detail { min-width: 0; }
+.video-detail { min-width: 0; container-type: inline-size; }
+.video-layout { display: block; }
+/* Wide container (knowledge detail): player stays in view beside the analysis.
+   Narrow containers (chat reference, graph drawer) stay single column. */
+@container (min-width: 880px) {
+  .video-layout--deep { display: grid; grid-template-columns: minmax(320px, 2fr) 3fr; gap: 16px; align-items: start; }
+  .video-layout--deep .video-layout__player { position: sticky; top: 0; }
+}
 .video-player-wrap { width: 100%; background: #111; aspect-ratio: 16 / 9; display: grid; place-items: center; }
 .video-player { width: 100%; height: 100%; max-height: 55vh; }
 .video-state { display: flex; align-items: center; gap: 8px; padding: 16px; color: #667085; }

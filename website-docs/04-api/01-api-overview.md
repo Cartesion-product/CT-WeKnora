@@ -1,9 +1,20 @@
 # API 总览
 
-WeKnora HTTP API 使用 `/api/v1` 前缀，支持 JWT、API Key 和 Embed token 认证；内置 MCP Server 端点另用端点令牌认证。调用各资源接口前，需按客户端类型选择凭证，并遵循统一的响应、错误处理、分页和流式事件约定。
+识渊 SenseDeep HTTP API 使用 `/api/v1` 前缀，支持 JWT、API Key 和 Embed token 认证；内置 MCP Server 端点另用端点令牌认证。调用各资源接口前，需按客户端类型选择凭证，并遵循统一的响应、错误处理、分页和流式事件约定。
 
 
 自动化计划、执行记录与站内通知见[自动化 API](02-api-automations.md)；这些接口只供已登录用户管理本人的任务，不接受 API Key。
+
+## 视频入库与解析 {#video-api}
+
+外部服务通过视频上传会话提交 MP4，完成上传后自动排队解析。标准解析（standard）支持抽帧与 OCR；深度解析（deep）提供逐镜分析、关键帧和可导出的报告。上传时可选择解析方式，已有视频也可切换方式重新解析。
+
+| 步骤 | 接口 |
+| --- | --- |
+| 创建、续传并提交 | [视频分片上传](02-api-video.md#upload)，使用知识库 ID |
+| 等待解析与读取视频详情 | [状态及标准结果](02-api-video.md#status)，使用返回的 knowledge_id |
+| 查分镜、取帧或导出 | [深度结果和报告](02-api-video.md#analysis) |
+| 切换方式或取消任务 | [重解析与取消](02-api-video.md#reparse) |
 
 ## Base URL 与版本前缀
 
@@ -223,7 +234,7 @@ X-Accel-Buffering: no
 使用前需要知道的几件事：
 
 - **需要具备外链能力**：直链来自存储后端预签名，或 `APP_EXTERNAL_URL` + `/r/<token>`。两者都没有时（如 local 存储且未设 `APP_EXTERNAL_URL`），该引用保持 `resource://` 原样，客户端仍可回退到 `/files`；
-- **直链是限时匿名可读的**（WeKnora 签发的 grant 2 小时，MinIO 预签名 24 小时），任何拿到链接的人在过期前都能读取，不要写进日志或转发给不该看的人；
+- **直链是限时匿名可读的**（识渊 SenseDeep 签发的 grant 2 小时，MinIO 预签名 24 小时），任何拿到链接的人在过期前都能读取，不要写进日志或转发给不该看的人；
 - **嵌入渠道不支持**：`/api/v1/embed/...` 下的接口强制 `handle`，访客图片继续走渠道维度的鉴权代理；
 - **限定知识库的 API Key 用 `public` 会返回 403**：这类 Key 本身就被禁止访问 `/files` 代理，能拿到匿名直链等于绕过同一道限制；
 - **同一文件的直链在有效期内复用**，重复请求不会反复签发凭证，客户端与 CDN 缓存因此能命中。
@@ -355,6 +366,7 @@ rerank 模型加载失败或调用出错时，请求不会失败，而是按召�
 | 租户（空间）与成员 | [02-api-tenant.md](./02-api-tenant.md) | `/tenants` |
 | 组织与共享 | [02-api-org.md](./02-api-org.md) | `/organizations`、`/shared-*`、`/knowledge-bases/:id/shares`、`/agents/:id/shares` |
 | 知识库与知识 | [02-api-knowledge.md](./02-api-knowledge.md) | `/knowledge-bases`、`/knowledge`、知识库文件夹、画廊、`/image-attrs/schema` |
+| 视频上传与解析 | [视频 API](02-api-video.md) | `/knowledge-bases/:id/knowledge/video-uploads`、`/knowledge/:id/media-status`、`/knowledge/:id/video` |
 | 分块与标签 | [02-api-chunks.md](./02-api-chunks.md) | `/chunks`、`/knowledge-bases/:id/tags`、`/chunker/preview` |
 | FAQ 与 Wiki | [02-api-faq-wiki.md](./02-api-faq-wiki.md) | `/knowledge-bases/:id/faq`、`/faq`、`/knowledgebase/:kb_id/wiki`、`/wiki-search` |
 | 会话、消息与聊天 | [02-api-chat.md](./02-api-chat.md) | `/sessions`、`/messages`、`/knowledge-chat`、`/agent-chat`、`/knowledge-search` |

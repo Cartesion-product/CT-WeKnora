@@ -52,6 +52,27 @@ type videoUploadResponse struct {
 	KnowledgeID    string `json:"knowledge_id,omitempty"`
 }
 
+type videoDetailResponse struct {
+	Asset      *types.VideoAsset     `json:"asset"`
+	Run        *types.VideoRun       `json:"run"`
+	Segments   []types.VideoSegment  `json:"segments"`
+	Evidences  []types.VideoEvidence `json:"evidences"`
+	Keyframes  []types.VideoKeyframe `json:"keyframes"`
+	NextOffset *int                  `json:"next_offset"`
+}
+
+type videoStatusResponse struct {
+	UploadStatus  string            `json:"upload_status"`
+	ProcessStatus string            `json:"process_status"`
+	Asset         *types.VideoAsset `json:"asset"`
+	Run           *types.VideoRun   `json:"run"`
+}
+
+type videoPlaybackResponse struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 func videoUploadData(upload *types.VideoUpload, parts []types.VideoUploadPart) videoUploadResponse {
 	completed := make([]int, 0, len(parts))
 	for _, part := range parts {
@@ -74,6 +95,21 @@ func (h *KnowledgeHandler) videoUploadScope(c *gin.Context) (*types.KnowledgeBas
 	return kb, tenantID, types.WithExecutionTenant(c.Request.Context(), tenantID), nil
 }
 
+// @Summary 创建 MP4 分片上传会话
+// @Description 受限 API Key 需目标库的 ingest 能力。默认继承库级解析方式。
+// @Tags 视频上传与解析
+// @Accept json
+// @Produce json
+// @Param id path string true "知识库 ID"
+// @Param body body videoUploadRequest true "上传会话配置"
+// @Success 201 {object} handler.DataResponse{data=videoUploadResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge-bases/{id}/knowledge/video-uploads [post]
 func (h *KnowledgeHandler) CreateVideoUpload(c *gin.Context) {
 	if os.Getenv("VIDEO_INGEST_ENABLED") != "1" {
 		videoError(c, werrors.NewForbiddenError("Video ingestion is disabled"))
@@ -129,6 +165,10 @@ func (h *KnowledgeHandler) CreateVideoUpload(c *gin.Context) {
 			return
 		}
 	}
+	if _, err := service.ValidateVideoParseModeAllowed(ctx, kb, req.ProcessConfig); err != nil {
+		videoError(c, err)
+		return
+	}
 	if err := h.checkVideoQuota(ctx, tenantID, req.Size); err != nil {
 		videoError(c, err)
 		return
@@ -174,6 +214,20 @@ func (h *KnowledgeHandler) loadVideoUpload(c *gin.Context) (*types.VideoUpload, 
 	return upload, parts, ctx, err
 }
 
+// @Summary 读取视频上传会话
+// @Description 返回已上传的分片编号，可用于断点续传。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "知识库 ID"
+// @Param upload_id path string true "上传会话 ID"
+// @Success 200 {object} handler.DataResponse{data=videoUploadResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge-bases/{id}/knowledge/video-uploads/{upload_id} [get]
 func (h *KnowledgeHandler) GetVideoUpload(c *gin.Context) {
 	upload, parts, _, err := h.loadVideoUpload(c)
 	if err != nil {
@@ -183,6 +237,23 @@ func (h *KnowledgeHandler) GetVideoUpload(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": videoUploadData(upload, parts)})
 }
 
+// @Summary 上传视频分片
+// @Description 请求体为原始二进制。分片从 1 编号，长度由会话返回的 part_size 决定。
+// @Tags 视频上传与解析
+// @Accept application/octet-stream
+// @Produce json
+// @Param id path string true "知识库 ID"
+// @Param upload_id path string true "上传会话 ID"
+// @Param part_number path int true "从 1 开始的分片序号" minimum(1)
+// @Param part body string true "分片原始字节，不是 JSON 字符串或 Base64" format(binary)
+// @Success 200 {object} handler.DataResponse{data=videoUploadResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/parts/{part_number} [put]
 func (h *KnowledgeHandler) PutVideoUploadPart(c *gin.Context) {
 	upload, _, ctx, err := h.loadVideoUpload(c)
 	if err != nil {
@@ -231,6 +302,20 @@ func (h *KnowledgeHandler) PutVideoUploadPart(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"success": true, "data": videoUploadData(upload, parts)})
 }
 
+// @Summary 取消未完成的视频上传
+// @Description 删除未完成的上传会话与临时分片。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "知识库 ID"
+// @Param upload_id path string true "上传会话 ID"
+// @Success 200 {object} handler.DataResponse{data=videoUploadResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge-bases/{id}/knowledge/video-uploads/{upload_id} [delete]
 func (h *KnowledgeHandler) DeleteVideoUpload(c *gin.Context) {
 	upload, parts, ctx, err := h.loadVideoUpload(c)
 	if err != nil {
@@ -345,6 +430,20 @@ func (h *KnowledgeHandler) assembleVideoUpload(ctx context.Context, upload *type
 	return req.MultipartForm, files[0], out.hash, nil
 }
 
+// @Summary 完成视频上传并提交解析
+// @Description 合并所有分片，返回 knowledge_id 并提交异步解析任务。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "知识库 ID"
+// @Param upload_id path string true "上传会话 ID"
+// @Success 200 {object} handler.DataResponse{data=videoUploadResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/complete [post]
 func (h *KnowledgeHandler) CompleteVideoUpload(c *gin.Context) {
 	upload, parts, ctx, err := h.loadVideoUpload(c)
 	if err != nil {
@@ -435,6 +534,7 @@ func (h *KnowledgeHandler) CompleteVideoUpload(c *gin.Context) {
 	now := time.Now()
 	runID := uuid.NewString()
 	knowledge := &types.Knowledge{ID: knowledgeID, TenantID: upload.TenantID, KnowledgeBaseID: upload.KnowledgeBaseID, Type: "file", Channel: "web", Title: upload.FileName, FileName: upload.FileName, FolderPath: upload.FolderPath, FileType: strings.TrimPrefix(strings.ToLower(filepath.Ext(upload.FileName)), "."), FileSize: upload.Size, StorageSize: upload.Size, FileHash: hash, FilePath: path, ParseStatus: "pending", EnableStatus: "disabled", EmbeddingModelID: kb.EmbeddingModelID, CreatedAt: now, UpdatedAt: now}
+	var processOverrides *types.KnowledgeProcessOverrides
 	if upload.ProcessConfigJSON != "" {
 		var config types.KnowledgeProcessOverrides
 		if err := json.Unmarshal([]byte(upload.ProcessConfigJSON), &config); err != nil {
@@ -447,9 +547,19 @@ func (h *KnowledgeHandler) CompleteVideoUpload(c *gin.Context) {
 			videoError(c, werrors.NewInternalServerError("Cannot save video process configuration"))
 			return
 		}
+		processOverrides = &config
+	}
+	// Re-checked here (not just at session creation): a resumable upload
+	// session can sit for a while, and the instance-wide master switch is
+	// independent of this session's frozen config fingerprint.
+	parseMode, err := service.ValidateVideoParseModeAllowed(ctx, kb, processOverrides)
+	if err != nil {
+		_ = storage.DeleteFile(ctx, path)
+		videoError(c, err)
+		return
 	}
 	asset := &types.VideoAsset{KnowledgeID: knowledgeID, TenantID: upload.TenantID, FilePath: path, MIME: upload.MIME, Status: "queued", CurrentRunID: runID, CreatedAt: now, UpdatedAt: now}
-	run := &types.VideoRun{ID: runID, TenantID: upload.TenantID, KnowledgeID: knowledgeID, ProcessorVersion: "video-v1", Status: "queued", Stage: "queued", CreatedAt: now}
+	run := &types.VideoRun{ID: runID, TenantID: upload.TenantID, KnowledgeID: knowledgeID, ProcessorVersion: "video-v1", Status: "queued", Stage: "queued", ParseMode: parseMode, CreatedAt: now}
 	var tags []string
 	if err := json.Unmarshal([]byte(upload.TagIDsJSON), &tags); err != nil {
 		_ = storage.DeleteFile(ctx, path)
@@ -486,6 +596,22 @@ func (h *KnowledgeHandler) enqueueVideoRun(tenantID uint64, knowledgeID, runID s
 	return err
 }
 
+// @Summary 读取视频详情与证据
+// @Description 优先返回已发布运行的分段、证据和关键帧。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "视频知识条目 ID"
+// @Param offset query int false "起始偏移" default(0) minimum(0)
+// @Param limit query int false "每页片段数" default(100) minimum(1) maximum(100)
+// @Param segment_id query string false "定位指定片段"
+// @Success 200 {object} handler.DataResponse{data=videoDetailResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge/{id}/video [get]
 func (h *KnowledgeHandler) GetVideo(c *gin.Context) {
 	knowledge, _, err := h.resolveKnowledgeAndValidateKBAccess(c, c.Param("id"), types.OrgRoleViewer)
 	if err != nil {
@@ -522,10 +648,24 @@ func (h *KnowledgeHandler) GetVideo(c *gin.Context) {
 	if nextOffset > 0 {
 		next = &nextOffset
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"asset": asset, "run": run,
-		"segments": segments, "evidences": evidences, "keyframes": keyframes, "next_offset": next}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": videoDetailResponse{
+		Asset: asset, Run: run, Segments: segments, Evidences: evidences, Keyframes: keyframes, NextOffset: next,
+	}})
 }
 
+// @Summary 查询视频解析状态
+// @Description run 对应当前处理任务；asset.active_run_id 标识已发布版本。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "视频知识条目 ID"
+// @Success 200 {object} handler.DataResponse{data=videoStatusResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge/{id}/media-status [get]
 func (h *KnowledgeHandler) GetVideoStatus(c *gin.Context) {
 	knowledge, _, err := h.resolveKnowledgeAndValidateKBAccess(c, c.Param("id"), types.OrgRoleViewer)
 	if err != nil {
@@ -541,8 +681,9 @@ func (h *KnowledgeHandler) GetVideoStatus(c *gin.Context) {
 		videoError(c, werrors.NewInternalServerError("Cannot read video status"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"upload_status": "completed",
-		"process_status": knowledge.ParseStatus, "asset": asset, "run": run}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": videoStatusResponse{
+		UploadStatus: "completed", ProcessStatus: string(knowledge.ParseStatus), Asset: asset, Run: run,
+	}})
 }
 
 type videoPlaybackGrant struct {
@@ -553,6 +694,18 @@ type videoPlaybackGrant struct {
 	ExpiresAt     time.Time `json:"expires_at"`
 }
 
+// @Summary 申请视频播放令牌
+// @Description 需要用户 Bearer 登录会话。令牌约 5 分钟有效。
+// @Tags 视频上传与解析
+// @Produce json
+// @Param id path string true "视频知识条目 ID"
+// @Success 200 {object} handler.DataResponse{data=videoPlaybackResponse}
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Router /knowledge/{id}/video/playback-token [post]
 func (h *KnowledgeHandler) CreateVideoPlaybackToken(c *gin.Context) {
 	knowledge, _, err := h.resolveKnowledgeAndValidateKBAccess(c, c.Param("id"), types.OrgRoleViewer)
 	if err != nil {
@@ -592,7 +745,7 @@ func (h *KnowledgeHandler) CreateVideoPlaybackToken(c *gin.Context) {
 		videoError(c, werrors.NewInternalServerError("Cannot create playback token"))
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"success": true, "data": gin.H{"token": token, "expires_at": grant.ExpiresAt}})
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": videoPlaybackResponse{Token: token, ExpiresAt: grant.ExpiresAt}})
 }
 
 // InjectVideoPlaybackAuth runs before the normal Auth middleware for native
@@ -634,6 +787,23 @@ func (h *KnowledgeHandler) InjectVideoPlaybackAuth(c *gin.Context) {
 	c.Next()
 }
 
+// @Summary 播放原始视频
+// @Description 使用 Bearer 登录会话或临时播放令牌。支持 Range。
+// @Tags 视频上传与解析
+// @Produce video/mp4
+// @Param id path string true "视频知识条目 ID"
+// @Param token query string false "临时播放令牌"
+// @Param Range header string false "字节范围"
+// @Success 200 {file} file
+// @Success 206 {file} file
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security VideoPlaybackToken
+// @Router /knowledge/{id}/video/stream [get]
+// @Router /knowledge/{id}/video/stream [head]
 func (h *KnowledgeHandler) StreamVideo(c *gin.Context) {
 	if c.GetHeader("X-API-Key") != "" || !strings.HasPrefix(c.GetHeader("Authorization"), "Bearer ") {
 		c.AbortWithStatus(http.StatusUnauthorized)
@@ -663,6 +833,21 @@ func (h *KnowledgeHandler) StreamVideo(c *gin.Context) {
 	}
 }
 
+// @Summary 读取播放器关键帧
+// @Description 使用 Bearer 登录会话或临时播放令牌。
+// @Tags 视频上传与解析
+// @Produce image/jpeg
+// @Param id path string true "视频知识条目 ID"
+// @Param frame_id path string true "关键帧 ID"
+// @Param token query string false "临时播放令牌"
+// @Success 200 {file} file
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security VideoPlaybackToken
+// @Router /knowledge/{id}/video/keyframes/{frame_id} [get]
 func (h *KnowledgeHandler) StreamVideoKeyframe(c *gin.Context) {
 	if c.GetHeader("X-API-Key") != "" || !strings.HasPrefix(c.GetHeader("Authorization"), "Bearer ") {
 		c.AbortWithStatus(http.StatusUnauthorized)
@@ -672,6 +857,34 @@ func (h *KnowledgeHandler) StreamVideoKeyframe(c *gin.Context) {
 		c.AbortWithStatus(http.StatusForbidden)
 		return
 	}
+	h.serveVideoKeyframe(c)
+}
+
+// GetVideoFrame returns one keyframe of a published video. Unlike the player's
+// keyframe route it needs no playback token, so a service holding an API key
+// with the retrieve capability can fetch the frames a search result points at
+// (media.frame_path). The route is registered behind the same KB read guards as
+// GET /knowledge/:id/video/analysis, so who may read a frame is exactly who may
+// read that video's analysis.
+// @Summary 读取已发布的 JPEG 关键帧
+// @Description 外部服务可用具有目标库 retrieve 能力的 API Key。
+// @Tags 视频上传与解析
+// @Produce image/jpeg
+// @Param id path string true "视频知识条目 ID"
+// @Param frame_id path string true "关键帧 ID"
+// @Success 200 {file} file
+// @Failure 400 {object} werrors.AppError "参数或配置错误"
+// @Failure 401 {object} werrors.AppError "未认证"
+// @Failure 403 {object} werrors.AppError "权限不足"
+// @Failure 404 {object} werrors.AppError "资源不存在"
+// @Security Bearer
+// @Security ApiKeyAuth
+// @Router /knowledge/{id}/video/frame/{frame_id} [get]
+func (h *KnowledgeHandler) GetVideoFrame(c *gin.Context) {
+	h.serveVideoKeyframe(c)
+}
+
+func (h *KnowledgeHandler) serveVideoKeyframe(c *gin.Context) {
 	knowledge, effCtx, err := h.resolveKnowledgeAndValidateKBAccess(c, c.Param("id"), types.OrgRoleViewer)
 	if err != nil {
 		videoError(c, err)

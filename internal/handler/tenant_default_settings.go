@@ -86,6 +86,7 @@ func (h *TenantHandler) updateTenantDefaultSettingsInternal(c *gin.Context) {
 		{"rerank_model_id", cfg.RerankModelID, previous.RerankModelID, types.ModelTypeRerank},
 		{"vlm_model_id", cfg.VLMModelID, previous.VLMModelID, types.ModelTypeVLLM},
 		{"asr_model_id", cfg.ASRModelID, previous.ASRModelID, types.ModelTypeASR},
+		{"deep_vision_model_id", cfg.DeepVisionModelID, previous.DeepVisionModelID, types.ModelTypeVLLM},
 	}
 	for _, slot := range slots {
 		if slot.id == "" || slot.id == slot.previous {

@@ -5421,6 +5421,14 @@ definitions:
       summary_enabled:
         description: SummaryEnabled defaults to true when omitted for backward compatibility.
         type: boolean
+      video_parse_mode:
+        description: |-
+          VideoParseMode overrides which parse mode (standard or deep) this one
+          video upload or reparse uses. nil inherits the knowledge base's
+          VideoConfig.ParseMode; an explicit "standard" must still override a
+          knowledge base default of "deep" (and vice versa), so nil and an empty
+          choice cannot share one zero value here.
+        type: string
       vlm_config:
         $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VLMConfig'
     type: object
@@ -13901,6 +13909,12 @@ definitions:
         x-agent: knowledge_base_id
       process_config:
         $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeProcessOverrides'
+      video_parse_mode:
+        description: |-
+          VideoParseMode ("standard" or "deep") applies to the videos in this batch
+          only and is merged into each video's own settings. Omit it to let each
+          video use its stored choice or the knowledge base default.
+        type: string
     required:
     - ids
     - kb_id
@@ -14686,13 +14700,391 @@ definitions:
         type: integer
         x-agent: true
     type: object
+  github_com_Tencent_WeKnora_internal_types.VideoAnalysisBudget:
+    properties:
+      exhausted:
+        type: boolean
+      model_calls:
+        type: integer
+      request_bytes:
+        type: integer
+      wall_ms:
+        type: integer
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoAnalysisOverview:
+    properties:
+      citations:
+        description: |-
+          Citations are shot indexes the summary relies on; an overview that cites
+          a shot that does not exist is rejected.
+        items:
+          type: integer
+        type: array
+      highlights:
+        items:
+          type: string
+        type: array
+      hook:
+        type: string
+      provenance:
+        type: string
+      style:
+        type: string
+      summary:
+        type: string
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoAnalysisPacing:
+    properties:
+      avg_shot_s:
+        type: number
+      class:
+        type: string
+      cut_density:
+        items:
+          type: number
+        type: array
+      cuts_per_minute:
+        type: number
+      max_shot_s:
+        type: number
+      median_shot_s:
+        type: number
+      min_shot_s:
+        type: number
+      shot_count:
+        type: integer
+      window_s:
+        type: number
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoAsset:
+    properties:
+      active_run_id:
+        type: string
+      audio_codec:
+        type: string
+      created_at:
+        type: string
+      current_run_id:
+        type: string
+      duration_ms:
+        type: integer
+      failure_code:
+        type: string
+      has_audio:
+        type: boolean
+      height:
+        type: integer
+      knowledge_id:
+        type: string
+      mime:
+        type: string
+      status:
+        type: string
+      tenant_id:
+        type: integer
+      updated_at:
+        type: string
+      video_codec:
+        type: string
+      width:
+        type: integer
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoDimension:
+    properties:
+      measured:
+        additionalProperties: {}
+        type: object
+      not_applicable:
+        description: NotApplicable is set instead of leaving the dimension empty.
+        type: string
+      seen:
+        additionalProperties: {}
+        type: object
+      unavailable:
+        description: |-
+          Unavailable records that the model was asked and gave no usable answer
+          (call failed, budget spent, no keyframe). It is an explicit state, not a
+          silent hole; the coverage gate decides whether the run still publishes.
+        type: string
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoEvidence:
+    properties:
+      end_ms:
+        type: integer
+      evidence_id:
+        type: string
+      frame_ms:
+        type: integer
+      knowledge_id:
+        type: string
+      modality:
+        type: string
+      model_version:
+        type: string
+      processing_run_id:
+        type: string
+      segment_id:
+        type: string
+      start_ms:
+        type: integer
+      tenant_id:
+        type: integer
+      text:
+        type: string
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoKeyframe:
+    properties:
+      frame_ms:
+        type: integer
+      id:
+        type: string
+      knowledge_id:
+        type: string
+      processing_run_id:
+        type: string
+      segment_id:
+        type: string
+      tenant_id:
+        type: integer
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoProcessConfig:
+    properties:
+      frame_interval_seconds:
+        type: integer
+      max_frames:
+        type: integer
+      ocr_language:
+        type: string
+      parse_mode:
+        description: |-
+          ParseMode is this knowledge base's default video parse mode: "standard"
+          or "deep". Empty reads as standard, which matches every row written
+          before this field existed, so no migration is needed for old data.
+        type: string
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoRun:
+    properties:
+      completed_windows:
+        type: integer
+      created_at:
+        type: string
+      failure_code:
+        type: string
+      id:
+        type: string
+      knowledge_id:
+        type: string
+      parse_mode:
+        description: |-
+          ParseMode is frozen at run-creation time (upload, reparse, or clone) so
+          a later change to the knowledge base's default, or a mid-flight retry,
+          cannot silently change which pipeline this run uses. Empty reads as
+          standard, matching every run created before this field existed.
+        type: string
+      processor_version:
+        type: string
+      published_at:
+        type: string
+      stage:
+        type: string
+      status:
+        type: string
+      tenant_id:
+        type: integer
+      total_windows:
+        type: integer
+    type: object
+  github_com_Tencent_WeKnora_internal_types.VideoSegment:
+    properties:
+      chunk_id:
+        type: string
+      end_ms:
+        type: integer
+      knowledge_id:
+        type: string
+      processing_run_id:
+        type: string
+      segment_id:
+        type: string
+      start_ms:
+        type: integer
+      tenant_id:
+        type: integer
+    type: object
+  internal_handler.videoAnalysisPage:
+    properties:
+      budget:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisBudget'
+      duration_ms:
+        type: integer
+      engine_commit:
+        type: string
+      model:
+        type: string
+      next_offset:
+        type: integer
+      overview:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisOverview'
+      pacing:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisPacing'
+      pacing_version:
+        type: string
+      pending:
+        items:
+          $ref: '#/definitions/internal_handler.videoAnalysisPending'
+        type: array
+      processor_version:
+        type: string
+      run_id:
+        type: string
+      schema:
+        type: string
+      shot_count:
+        type: integer
+      shots:
+        items:
+          $ref: '#/definitions/internal_handler.videoAnalysisShot'
+        type: array
+    type: object
+  internal_handler.videoAnalysisPending:
+    properties:
+      dimension:
+        type: string
+      end_ms:
+        type: integer
+      kind:
+        type: string
+      reason:
+        type: string
+      shot:
+        type: integer
+      start_ms:
+        type: integer
+    type: object
+  internal_handler.videoAnalysisShot:
+    properties:
+      camera_motion:
+        type: string
+      description:
+        description: |-
+          Description is the model's shot description. Empty when the model gave
+          none; Provenance says which it is.
+        type: string
+      description_provenance:
+        type: string
+      dimensions:
+        additionalProperties:
+          $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoDimension'
+        type: object
+      end_ms:
+        type: integer
+      index:
+        type: integer
+      keyframe_ms:
+        items:
+          type: integer
+        type: array
+      production:
+        type: string
+      prompt:
+        description: |-
+          Prompt is composed from the shot's own readings; the remake tab and the
+          export both show it, so it is built in one place.
+        type: string
+      segment_id:
+        type: string
+      start_ms:
+        type: integer
+      style:
+        additionalProperties:
+          $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoDimension'
+        description: Style holds optional lighting and grade readings for the style
+          card.
+        type: object
+      thumbnail_id:
+        type: string
+      transition:
+        type: string
+    type: object
+  internal_handler.videoDetailResponse:
+    properties:
+      asset:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAsset'
+      evidences:
+        items:
+          $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoEvidence'
+        type: array
+      keyframes:
+        items:
+          $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoKeyframe'
+        type: array
+      next_offset:
+        type: integer
+      run:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoRun'
+      segments:
+        items:
+          $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoSegment'
+        type: array
+    type: object
+  internal_handler.videoPlaybackResponse:
+    properties:
+      expires_at:
+        type: string
+      token:
+        type: string
+    type: object
+  internal_handler.videoStatusResponse:
+    properties:
+      asset:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAsset'
+      process_status:
+        type: string
+      run:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.VideoRun'
+      upload_status:
+        type: string
+    type: object
+  internal_handler.videoUploadRequest:
+    properties:
+      file_name:
+        type: string
+      folder_path:
+        type: string
+      mime:
+        type: string
+      process_config:
+        $ref: '#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeProcessOverrides'
+      size:
+        type: integer
+      tag_ids:
+        items:
+          type: string
+        type: array
+    required:
+    - file_name
+    - mime
+    - size
+    type: object
+  internal_handler.videoUploadResponse:
+    properties:
+      completed_parts:
+        items:
+          type: integer
+        type: array
+      knowledge_id:
+        type: string
+      part_size:
+        type: integer
+      status:
+        type: string
+      upload_id:
+        type: string
+    type: object
 info:
-  contact:
-    name: WeKnora Github
-    url: https://github.com/Tencent/WeKnora
-  description: WeKnora 知识库管理系统 API 文档
-  termsOfService: http://swagger.io/terms/
-  title: WeKnora API
+  contact: {}
+  description: 识渊 SenseDeep 知识库 API 文档
+  title: 识渊 SenseDeep API
   version: "1.0"
 paths:
   /admin/memory/subjects:
@@ -21244,7 +21636,7 @@ paths:
     post:
       consumes:
       - application/json
-      description: 删除知识中现有的文档内容并重新解析，使用异步任务方式处理
+      description: 异步重新解析。视频可用 process_config.video_parse_mode 选择 standard 或 deep。
       parameters:
       - description: 知识ID
         in: path
@@ -30719,6 +31111,704 @@ paths:
       summary: Cross-KB wiki search
       tags:
       - Wiki
+  /knowledge-bases/{id}/knowledge/video-uploads:
+    post:
+      consumes:
+      - application/json
+      description: 受限 API Key 需目标库的 ingest 能力。默认继承库级解析方式。
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 上传会话配置
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/internal_handler.videoUploadRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoUploadResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 创建 MP4 分片上传会话
+      tags:
+      - 视频上传与解析
+  /knowledge-bases/{id}/knowledge/video-uploads/{upload_id}:
+    delete:
+      description: 删除未完成的上传会话与临时分片。
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 上传会话 ID
+        in: path
+        name: upload_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoUploadResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 取消未完成的视频上传
+      tags:
+      - 视频上传与解析
+    get:
+      description: 返回已上传的分片编号，可用于断点续传。
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 上传会话 ID
+        in: path
+        name: upload_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoUploadResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 读取视频上传会话
+      tags:
+      - 视频上传与解析
+  /knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/complete:
+    post:
+      description: 合并所有分片，返回 knowledge_id 并提交异步解析任务。
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 上传会话 ID
+        in: path
+        name: upload_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoUploadResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 完成视频上传并提交解析
+      tags:
+      - 视频上传与解析
+  /knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/parts/{part_number}:
+    put:
+      consumes:
+      - application/octet-stream
+      description: 请求体为原始二进制。分片从 1 编号，长度由会话返回的 part_size 决定。
+      parameters:
+      - description: 知识库 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 上传会话 ID
+        in: path
+        name: upload_id
+        required: true
+        type: string
+      - description: 从 1 开始的分片序号
+        in: path
+        minimum: 1
+        name: part_number
+        required: true
+        type: integer
+      - description: 分片原始字节，不是 JSON 字符串或 Base64
+        format: binary
+        in: body
+        name: part
+        required: true
+        schema:
+          type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoUploadResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 上传视频分片
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/media-status:
+    get:
+      description: run 对应当前处理任务；asset.active_run_id 标识已发布版本。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoStatusResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 查询视频解析状态
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video:
+    get:
+      description: 优先返回已发布运行的分段、证据和关键帧。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: 0
+        description: 起始偏移
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      - default: 100
+        description: 每页片段数
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      - description: 定位指定片段
+        in: query
+        name: segment_id
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoDetailResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 读取视频详情与证据
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/analysis:
+    get:
+      description: 按镜头分页。没有已发布的深度结果时返回 404。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: 0
+        description: 起始偏移
+        in: query
+        minimum: 0
+        name: offset
+        type: integer
+      - default: 50
+        description: 每页镜头数
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoAnalysisPage'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 读取已发布的深度视频解析
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/analysis/export:
+    get:
+      description: ZIP、HTML、Markdown 文件或完整分析 JSON。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - default: zip
+        description: 导出格式
+        enum:
+        - zip
+        - html
+        - md
+        - json
+        in: query
+        name: format
+        type: string
+      produces:
+      - application/zip
+      - text/html
+      - text/markdown
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 导出深度视频分析报告
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/frame/{frame_id}:
+    get:
+      description: 外部服务可用具有目标库 retrieve 能力的 API Key。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 关键帧 ID
+        in: path
+        name: frame_id
+        required: true
+        type: string
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - ApiKeyAuth: []
+      summary: 读取已发布的 JPEG 关键帧
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/keyframes/{frame_id}:
+    get:
+      description: 使用 Bearer 登录会话或临时播放令牌。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 关键帧 ID
+        in: path
+        name: frame_id
+        required: true
+        type: string
+      - description: 临时播放令牌
+        in: query
+        name: token
+        type: string
+      produces:
+      - image/jpeg
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - VideoPlaybackToken: []
+      summary: 读取播放器关键帧
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/playback-token:
+    post:
+      description: 需要用户 Bearer 登录会话。令牌约 5 分钟有效。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/internal_handler.DataResponse'
+            - properties:
+                data:
+                  $ref: '#/definitions/internal_handler.videoPlaybackResponse'
+              type: object
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      summary: 申请视频播放令牌
+      tags:
+      - 视频上传与解析
+  /knowledge/{id}/video/stream:
+    get:
+      description: 使用 Bearer 登录会话或临时播放令牌。支持 Range。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 临时播放令牌
+        in: query
+        name: token
+        type: string
+      - description: 字节范围
+        in: header
+        name: Range
+        type: string
+      produces:
+      - video/mp4
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - VideoPlaybackToken: []
+      summary: 播放原始视频
+      tags:
+      - 视频上传与解析
+    head:
+      description: 使用 Bearer 登录会话或临时播放令牌。支持 Range。
+      parameters:
+      - description: 视频知识条目 ID
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: 临时播放令牌
+        in: query
+        name: token
+        type: string
+      - description: 字节范围
+        in: header
+        name: Range
+        type: string
+      produces:
+      - video/mp4
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "206":
+          description: Partial Content
+          schema:
+            type: file
+        "400":
+          description: 参数或配置错误
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "401":
+          description: 未认证
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "403":
+          description: 权限不足
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+        "404":
+          description: 资源不存在
+          schema:
+            $ref: '#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError'
+      security:
+      - Bearer: []
+      - VideoPlaybackToken: []
+      summary: 播放原始视频
+      tags:
+      - 视频上传与解析
 securityDefinitions:
   ApiKeyAuth:
     description: API Key 认证：空间 Key 固定访问所属空间；平台 Key 调用空间接口时需同时传 X-Tenant-ID
@@ -30729,5 +31819,10 @@ securityDefinitions:
     description: 用户登录认证：输入 Bearer {token} 格式的 JWT 令牌
     in: header
     name: Authorization
+    type: apiKey
+  VideoPlaybackToken:
+    description: 通过视频播放令牌接口获得的临时令牌，仅适用于浏览器播放和对应关键帧路由
+    in: query
+    name: token
     type: apiKey
 swagger: "2.0"

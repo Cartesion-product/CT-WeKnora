@@ -8,7 +8,7 @@ import type { WebSearchProviderEntity } from '../../api/web-search-provider'
 
 const initial: DefaultSettings = {
   chat_model_id: 'chat', utility_model_id: 'utility', embedding_model_id: 'embed',
-  rerank_model_id: 'rerank', vlm_model_id: 'vision', asr_model_id: 'asr',
+  rerank_model_id: 'rerank', vlm_model_id: 'vision', asr_model_id: 'asr', deep_vision_model_id: 'deep',
 }
 
 function setup(t: TestContext, read = async () => ({ data: { ...initial } })) {
@@ -17,6 +17,7 @@ function setup(t: TestContext, read = async () => ({ data: { ...initial } })) {
     getTenantDefaultSettings: t.mock.fn(read),
     updateTenantDefaultSettings: t.mock.fn(async (_settings: DefaultSettings) => ({})),
     patchWebSearchProvider: t.mock.fn(async (_id: string, _patch: { is_default: boolean }) => ({})),
+    checkDeepVisionModel: t.mock.fn(async (_id: string) => ({ data: { ready: true, checks: [], latency_ms: 1 } })),
   }
   const store = reactive({
     allModels: [], webSearchProviders: [{ id: 'search', name: 'Search', is_default: false }] as WebSearchProviderEntity[],
@@ -84,4 +85,25 @@ test('saving and clearing web search updates the state consumed by chat', async 
   assert.equal(isTenantWebSearchReady(store.webSearchProviders), false)
   assert.equal(api.patchWebSearchProvider.mock.callCount(), 2)
   assert.equal(store.ensureWebSearchProviders.mock.callCount(), 3)
+})
+
+test('a deep model check is dropped when the selection changes while it runs', async t => {
+  const { vm, api } = setup(t)
+  await flush()
+  let finish!: (value: { data: { ready: boolean; checks: never[]; latency_ms: number } }) => void
+  api.checkDeepVisionModel.mock.mockImplementation(() => new Promise(done => { finish = done }))
+  const running = vm.runDeepCheck()
+  assert.equal(vm.deepChecking, true)
+  await vm.onModelChange('deep_vision_model_id', 'another-deep')
+  finish({ data: { ready: true, checks: [], latency_ms: 5 } })
+  await running
+  assert.equal(vm.deepCheckResult, null, 'a verdict for the old model must not stay on screen')
+  assert.equal(api.checkDeepVisionModel.mock.calls[0].arguments[0], 'deep')
+})
+
+test('the deep model check is refused without a selected model', async t => {
+  const { vm, api } = setup(t, async () => ({ data: { ...initial, deep_vision_model_id: '' } }))
+  await flush()
+  await vm.runDeepCheck()
+  assert.equal(api.checkDeepVisionModel.mock.callCount(), 0)
 })

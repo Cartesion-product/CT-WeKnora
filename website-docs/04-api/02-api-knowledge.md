@@ -326,6 +326,8 @@ curl "$BASE/api/v1/knowledge-bases/kb-1/files?file_path=local://1/exports/chart.
 
 ## 知识（KB 内容，/api/v1/knowledge-bases/:id/knowledge 与 /api/v1/knowledge）
 
+MP4 上传与标准／深度解析请参考[视频 API](02-api-video.md)。
+
 ### POST /api/v1/knowledge-bases/:id/knowledge/file
 
 用途：上传文件创建知识。权限：KB 创建者 OR Admin+，KB write；API key `ingest`/full。Handler: `internal/handler/knowledge.go`

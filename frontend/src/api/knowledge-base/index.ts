@@ -1,5 +1,5 @@
 import { get, post, put, del, postUpload, getDown } from "../../utils/request";
-import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess';
+import type { KnowledgeProcessOverrides, VideoParseMode } from '@/types/knowledgeProcess';
 import type { AuditLog, AuditOutcome, ListAuditLogResponse } from '@/api/tenant/audit-log';
 import { buildListKnowledgeFilesQuery } from './knowledgeFileListQuery';
 import { withKnowledgeReadContext, type KnowledgeReadOptions } from './knowledgeReadOptions';
@@ -351,7 +351,7 @@ export function createKnowledgeBase(data: {
     model_id?: string;
     language?: string;
   };
-  video_config?: { frame_interval_seconds: number; max_frames: number; ocr_language: string };
+  video_config?: { frame_interval_seconds: number; max_frames: number; ocr_language: string; parse_mode?: VideoParseMode };
   extract_config?: any;
   faq_config?: { index_mode: string; question_index_mode?: string };
   wiki_config?: {
@@ -386,7 +386,7 @@ export function updateKnowledgeBase(id: string, data: {
   config?: {
     chunking_config?: any;
     image_processing_config?: ImageProcessingConfig;
-    video_config?: { frame_interval_seconds: number; max_frames: number; ocr_language: string };
+    video_config?: { frame_interval_seconds: number; max_frames: number; ocr_language: string; parse_mode?: VideoParseMode };
     faq_config?: any;
     wiki_config?: {
       auto_generate?: boolean;
@@ -926,10 +926,19 @@ export function knowledgeSemanticSearch(data: {
   return post('/api/v1/knowledge-search', data);
 }
 
-export function batchReparseKnowledge(kbId: string, ids: string[], processConfig?: KnowledgeProcessOverrides) {
+// videoParseMode applies to the videos in the batch only. Omit it for a batch
+// with no videos. A deep batch response lists videos left out for length in
+// data.skipped.
+export function batchReparseKnowledge(
+  kbId: string,
+  ids: string[],
+  processConfig?: KnowledgeProcessOverrides,
+  videoParseMode?: VideoParseMode,
+) {
   return post(`/api/v1/knowledge/batch-reparse`, {
     kb_id: kbId,
     ids,
     process_config: processConfig,
+    video_parse_mode: videoParseMode,
   });
 }

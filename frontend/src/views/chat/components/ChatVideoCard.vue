@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { formatVideoDuration, getVideoDetail, getVideoKeyframeUrl, getVideoPlaybackUrl } from '@/api/knowledge-base/video'
+import { formatVideoDuration, getVideoAnalysis, getVideoDetail, getVideoKeyframeUrl, getVideoPlaybackUrl } from '@/api/knowledge-base/video'
+import { labelOf, shotForSegment } from '@/utils/videoAnalysis'
 import type { ChatVideoReference } from '@/utils/chatVideoReferences'
 
 const props = defineProps<{ video: ChatVideoReference }>()
-const { t } = useI18n()
+const { t, te } = useI18n()
 const card = ref<HTMLDivElement | null>(null)
 const player = ref<HTMLVideoElement | null>(null)
 const playbackUrl = ref('')
@@ -16,6 +17,10 @@ const playing = ref(false)
 const error = ref(false)
 const staleSource = ref(false)
 const durationMs = ref<number | undefined>()
+// Which shot a deep-analysis citation points at. Empty for a standard video, an
+// unknown segment, or when the analysis cannot be read.
+const shotIndex = ref<number | undefined>()
+const shotProduction = ref('')
 let generation = 0
 let expiresAt = 0
 let renewTimer: ReturnType<typeof setTimeout> | undefined
@@ -66,6 +71,8 @@ async function load() {
   error.value = false
   staleSource.value = false
   durationMs.value = undefined
+  shotIndex.value = undefined
+  shotProduction.value = ''
   expiresAt = 0
   restore = null
   pendingPlay = false
@@ -92,10 +99,37 @@ async function load() {
     }
     playbackUrl.value = grant.url
     expiresAt = grant.expiresAt
+    if (detail?.run?.parse_mode === 'deep' && props.video.segmentId && !staleSource.value) {
+      void loadShot(current, id, props.video.segmentId)
+    }
   } catch {
     if (current === generation) error.value = true
   } finally {
     if (current === generation) loading.value = false
+  }
+}
+
+// The label is a bonus on top of the player: it loads after the card is usable
+// and any failure leaves the card exactly as a standard video's. The analysis is
+// paged, so keep reading until the cited segment turns up; the cap bounds the
+// requests for a video whose citation is stale and never will.
+const SHOT_PAGES_MAX = 5
+async function loadShot(current: number, id: string, segmentId: string) {
+  try {
+    let offset: number | null = 0
+    for (let page = 0; page < SHOT_PAGES_MAX && offset !== null; page++) {
+      const analysis = await getVideoAnalysis(id, { limit: 100, offset })
+      if (current !== generation || !analysis) return
+      const shot = shotForSegment(analysis.shots, segmentId)
+      if (shot) {
+        shotIndex.value = shot.index
+        shotProduction.value = shot.production ?? ''
+        return
+      }
+      offset = analysis.next_offset
+    }
+  } catch {
+    /* keep the card without a shot label */
   }
 }
 
@@ -169,6 +203,9 @@ onBeforeUnmount(() => {
     <div class="chat-video-card__info">
       <span class="chat-video-card__name" :title="video.name">{{ video.name }}</span>
       <span v-if="video.startMs && !staleSource && (!durationMs || video.startMs < durationMs)" class="chat-video-card__position">{{ t('videoKnowledge.playFrom') }} {{ formatVideoDuration(video.startMs) }}</span>
+      <span v-if="shotIndex !== undefined" class="chat-video-card__shot">
+        {{ t('videoKnowledge.analysis.shotN', { index: shotIndex }) }}<template v-if="shotProduction"> · {{ labelOf('production', shotProduction, t, te) }}</template>
+      </span>
       <span v-if="video.snippet" class="chat-video-card__snippet" :title="video.snippet">{{ video.snippet }}</span>
       <span v-if="staleSource" class="chat-video-card__warning">{{ t('videoKnowledge.sourceUpdated') }}</span>
       <button v-if="error" type="button" class="chat-video-card__retry" @click="load">{{ t('videoKnowledge.retry') }}</button>
@@ -191,6 +228,7 @@ onBeforeUnmount(() => {
 .chat-video-card__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
 .chat-video-card__snippet { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--td-text-color-secondary); font-size: 12px; }
 .chat-video-card__position { color: var(--td-text-color-secondary); font-size: 12px; }
+.chat-video-card__shot { color: var(--td-brand-color); font-size: 12px; font-weight: 500; }
 .chat-video-card__warning { color: var(--td-warning-color); font-size: 12px; }
 .chat-video-card__retry { align-self: flex-start; padding: 0; border: 0; background: transparent; color: var(--td-brand-color); font-size: 12px; cursor: pointer; }
 .chat-video-card__play:focus-visible, .chat-video-card__retry:focus-visible { outline: 2px solid var(--td-brand-color); outline-offset: -3px; }

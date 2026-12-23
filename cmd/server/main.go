@@ -1,13 +1,9 @@
 // Package main is the main package for the WeKnora server
 // It contains the main function and the entry point for the server
 //
-// @title           WeKnora API
+// @title           识渊 SenseDeep API
 // @version         1.0
-// @description     WeKnora 知识库管理系统 API 文档
-// @termsOfService  http://swagger.io/terms/
-//
-// @contact.name   WeKnora Github
-// @contact.url    https://github.com/Tencent/WeKnora
+// @description     识渊 SenseDeep 知识库 API 文档
 //
 // @BasePath  /api/v1
 //
@@ -20,6 +16,11 @@
 // @in header
 // @name X-API-Key
 // @description API Key 认证：空间 Key 固定访问所属空间；平台 Key 调用空间接口时需同时传 X-Tenant-ID
+//
+// @securityDefinitions.apikey VideoPlaybackToken
+// @in query
+// @name token
+// @description 通过视频播放令牌接口获得的临时令牌，仅适用于浏览器播放和对应关键帧路由
 package main
 
 import (

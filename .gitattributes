@@ -18,3 +18,8 @@ cli/acceptance/testdata/**/*.json text eol=lf
 
 # Unified diffs use a space to mark empty context lines.
 patches/browserskill/*.patch whitespace=-blank-at-eol
+
+# Vendored rea-video source keeps LF so the image build is byte-stable on Windows
+# checkouts; the YuNet model is binary and its sha256 is checked in the Dockerfile.
+third_party/rea-video/** text eol=lf
+third_party/rea-video-models/** binary

@@ -19,6 +19,7 @@ import (
 	"github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/filetransport"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/media"
 	"github.com/Tencent/WeKnora/internal/middleware"
 	"github.com/Tencent/WeKnora/internal/tracing/langfuse"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -288,12 +289,14 @@ func (h *KnowledgeHandler) enqueueKnowledgeListDelete(
 // given knowledge IDs and returns the asynq task ID.
 func (h *KnowledgeHandler) enqueueKnowledgeListReparse(
 	ctx context.Context, tenantID uint64, kbID string, ids []string, processConfig *types.KnowledgeProcessOverrides,
+	videoParseMode *string,
 ) (string, error) {
 	payload := types.KnowledgeListReparsePayload{
 		KnowledgeBaseID: kbID,
 		TenantID:        tenantID,
 		KnowledgeIDs:    ids,
 		ProcessConfig:   processConfig,
+		VideoParseMode:  videoParseMode,
 		Initiator:       types.TaskInitiatorFromContext(ctx),
 	}
 	langfuse.InjectTracing(ctx, &payload)
@@ -2554,7 +2557,7 @@ type ReparseKnowledgeRequest struct {
 
 // ReparseKnowledge godoc
 // @Summary      重新解析知识
-// @Description  删除知识中现有的文档内容并重新解析，使用异步任务方式处理
+// @Description  异步重新解析。视频可用 process_config.video_parse_mode 选择 standard 或 deep。
 // @Tags         知识管理
 // @Accept       json
 // @Produce      json
@@ -3344,6 +3347,10 @@ type batchReparseKnowledgeRequest struct {
 	// Documents to reparse.
 	IDs           []string                         `json:"ids" binding:"required" extensions:"x-agent=knowledge_ids"`
 	ProcessConfig *types.KnowledgeProcessOverrides `json:"process_config,omitempty"`
+	// VideoParseMode ("standard" or "deep") applies to the videos in this batch
+	// only and is merged into each video's own settings. Omit it to let each
+	// video use its stored choice or the knowledge base default.
+	VideoParseMode *string `json:"video_parse_mode,omitempty"`
 }
 
 // BatchReparseKnowledge godoc
@@ -3395,7 +3402,7 @@ func (h *KnowledgeHandler) BatchReparseKnowledge(c *gin.Context) {
 		return
 	}
 
-	_, kbID, effectiveTenantID, permission, err := h.validateKnowledgeBaseWriteAccessWithKBID(c, req.KBID)
+	kb, kbID, effectiveTenantID, permission, err := h.validateKnowledgeBaseWriteAccessWithKBID(c, req.KBID)
 	if err != nil {
 		c.Error(err)
 		return
@@ -3433,7 +3440,40 @@ func (h *KnowledgeHandler) BatchReparseKnowledge(c *gin.Context) {
 		}
 	}
 
-	taskID, err := h.enqueueKnowledgeListReparse(ctx, effectiveTenantID, kbID, ids, req.ProcessConfig)
+	var skipped []batchReparseSkip
+	if req.VideoParseMode != nil {
+		mode := strings.TrimSpace(*req.VideoParseMode)
+		if mode != types.VideoParseModeStandard && mode != types.VideoParseModeDeep {
+			c.Error(errors.NewBadRequestError("video_parse_mode must be \"standard\" or \"deep\""))
+			return
+		}
+		req.VideoParseMode = &mode
+		if mode == types.VideoParseModeDeep {
+			if !media.DeepAnalysisEnabled() {
+				// Same rule as upload and single reparse: never downgrade silently.
+				c.Error(errors.NewBadRequestError("视频深度解析功能当前未启用，请改选标准解析"))
+				return
+			}
+			// Each video is checked again when it is reparsed, against its own
+			// stored settings; this catches the common case up front.
+			if err := service.ValidateDeepVisionModel(ctx, kb, req.ProcessConfig); err != nil {
+				c.Error(err)
+				return
+			}
+			assets, err := h.videoRepo.ListAssets(ctx, effectiveTenantID, ids)
+			if err != nil {
+				c.Error(errors.NewInternalServerError("failed to read video durations"))
+				return
+			}
+			ids, skipped = planDeepBatch(knowledgeList, assets, media.LoadDeepDeployment().MaxDuration)
+			if len(ids) == 0 {
+				c.Error(errors.NewBadRequestError("所选视频都超过深度解析的时长上限，请裁剪后重试或改选标准解析"))
+				return
+			}
+		}
+	}
+
+	taskID, err := h.enqueueKnowledgeListReparse(ctx, effectiveTenantID, kbID, ids, req.ProcessConfig, req.VideoParseMode)
 	if err != nil {
 		logger.Errorf(ctx, "Failed to enqueue batch knowledge reparse task: %v", err)
 		c.Error(errors.NewInternalServerError("Failed to enqueue batch reparse task"))
@@ -3449,8 +3489,38 @@ func (h *KnowledgeHandler) BatchReparseKnowledge(c *gin.Context) {
 		"data": gin.H{
 			"task_id":       taskID,
 			"reparse_count": len(ids),
+			"skipped":       skipped,
 		},
 	})
+}
+
+// batchReparseSkip names a selected video that was left out of a deep batch.
+type batchReparseSkip struct {
+	ID         string `json:"id"`
+	Reason     string `json:"reason"`
+	DurationMS int64  `json:"duration_ms"`
+}
+
+// planDeepBatch splits a deep batch into the IDs to enqueue and the videos over
+// the duration limit, which are reported back rather than silently dropped or
+// left to fail later in the worker. Non-videos are kept; a video with no asset
+// row is kept too, since the worker re-checks the real duration after probing.
+func planDeepBatch(items []*types.Knowledge, assets map[string]types.VideoAsset, max time.Duration) ([]string, []batchReparseSkip) {
+	keep := make([]string, 0, len(items))
+	skipped := []batchReparseSkip{}
+	for _, k := range items {
+		if k == nil {
+			continue
+		}
+		if service.IsVideoType(k.FileType) {
+			if a, ok := assets[k.ID]; ok && max > 0 && time.Duration(a.DurationMS)*time.Millisecond > max {
+				skipped = append(skipped, batchReparseSkip{ID: k.ID, Reason: "too_long", DurationMS: a.DurationMS})
+				continue
+			}
+		}
+		keep = append(keep, k.ID)
+	}
+	return keep, skipped
 }
 
 // RebuildKnowledgeBaseIndex godoc
@@ -3523,7 +3593,7 @@ func (h *KnowledgeHandler) RebuildKnowledgeBaseIndex(c *gin.Context) {
 		if end > len(ids) {
 			end = len(ids)
 		}
-		taskID, err := h.enqueueKnowledgeListReparse(ctx, effectiveTenantID, kbID, ids[start:end], nil)
+		taskID, err := h.enqueueKnowledgeListReparse(ctx, effectiveTenantID, kbID, ids[start:end], nil, nil)
 		if err != nil {
 			logger.Errorf(ctx, "failed to enqueue rebuild-index task, kb_id: %s, err: %v",
 				secutils.SanitizeForLog(kbID), err)

@@ -4,6 +4,7 @@ import (
 	"database/sql/driver"
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // KnowledgeProcessOverrides stores per-upload parse config overrides in knowledge metadata.
@@ -41,6 +42,12 @@ type KnowledgeProcessOverrides struct {
 	// (e.g. pdf_force_scanned=true). Merged with workspace-level overrides in the
 	// parse pipeline; per-upload values take priority on conflict.
 	ParserEngineOverrides map[string]string `json:"parser_engine_overrides,omitempty"`
+	// VideoParseMode overrides which parse mode (standard or deep) this one
+	// video upload or reparse uses. nil inherits the knowledge base's
+	// VideoConfig.ParseMode; an explicit "standard" must still override a
+	// knowledge base default of "deep" (and vice versa), so nil and an empty
+	// choice cannot share one zero value here.
+	VideoParseMode *string `json:"video_parse_mode,omitempty"`
 }
 
 // EffectiveProcessConfig is the merged view used by the parse pipeline.
@@ -71,6 +78,50 @@ type VideoProcessConfig struct {
 	FrameIntervalSeconds int    `json:"frame_interval_seconds"`
 	MaxFrames            int    `json:"max_frames"`
 	OCRLanguage          string `json:"ocr_language"`
+	// ParseMode is this knowledge base's default video parse mode: "standard"
+	// or "deep". Empty reads as standard, which matches every row written
+	// before this field existed, so no migration is needed for old data.
+	ParseMode string `json:"parse_mode,omitempty"`
+}
+
+const (
+	// VideoParseModeStandard runs the existing fixed-interval frame/OCR
+	// pipeline. It is the default for new and historical knowledge bases.
+	VideoParseModeStandard = "standard"
+	// VideoParseModeDeep runs rea-video based shot detection, forensics and
+	// per-shot analysis instead of the standard pipeline.
+	VideoParseModeDeep = "deep"
+)
+
+// ResolveVideoParseMode applies the priority explicit per-upload/reparse
+// choice -> knowledge base default -> standard. It does not know about the
+// instance-wide master switch; callers with access to SystemSettingService
+// gate that separately so a disabled switch returns an explicit error
+// instead of silently resolving back to standard.
+func ResolveVideoParseMode(kbDefault string, override *string) string {
+	if override != nil {
+		if *override == VideoParseModeDeep {
+			return VideoParseModeDeep
+		}
+		return VideoParseModeStandard
+	}
+	if kbDefault == VideoParseModeDeep {
+		return VideoParseModeDeep
+	}
+	return VideoParseModeStandard
+}
+
+// DeepVisionModelID is the model deep analysis calls: the workspace's deep
+// vision model when one is set, otherwise this knowledge base's own vision model
+// if image captions are on. Empty means deep cannot run.
+func (c EffectiveProcessConfig) DeepVisionModelID(workspaceDeepModelID string) string {
+	if id := strings.TrimSpace(workspaceDeepModelID); id != "" {
+		return id
+	}
+	if c.VLMConfig.IsEnabled() {
+		return c.VLMConfig.ModelID
+	}
+	return ""
 }
 
 func DefaultVideoProcessConfig() VideoProcessConfig {
@@ -90,9 +141,14 @@ func (c VideoProcessConfig) Validate() error {
 	}
 	switch c.OCRLanguage {
 	case "eng", "chi_sim", "chi_sim+eng":
-		return nil
 	default:
 		return fmt.Errorf("不支持的视频 OCR 语言")
+	}
+	switch c.ParseMode {
+	case "", VideoParseModeStandard, VideoParseModeDeep:
+		return nil
+	default:
+		return fmt.Errorf("不支持的视频解析方式")
 	}
 }
 

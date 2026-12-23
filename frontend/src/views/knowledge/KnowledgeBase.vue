@@ -51,7 +51,8 @@ import AssistantActionsButton from '@/components/assistant/AssistantActionsButto
 import KbUploadSourceDropdown from './components/KbUploadSourceDropdown.vue';
 import KbFolderTree from './components/KbFolderTree.vue';
 import BatchTagDialog from './components/BatchTagDialog.vue';
-import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess';
+import type { KnowledgeProcessOverrides, VideoParseMode } from '@/types/knowledgeProcess';
+import BatchReparseModeDialog from './components/BatchReparseModeDialog.vue';
 import { useUploadConfirmStore, type UploadConfirmResult } from '@/stores/uploadConfirm';
 import { useUploadTasksStore } from '@/stores/uploadTasks';
 import { filterUploadFiles } from './utils/uploadSources';
@@ -639,14 +640,57 @@ const confirmBatchReparse = async () => {
   if (skipped > 0) {
     MessagePlugin.warning(t('knowledgeBase.batchReparseSkippedInFlight', { count: skipped }));
   }
+  // Videos can be parsed two ways, so a batch with videos asks first. A batch
+  // without videos has nothing to choose and is submitted as before.
+  const videos = ids
+    .map((id) => cardList.value.find((c) => c.id === id)?.video)
+    .filter((v): v is NonNullable<typeof v> => !!v);
+  if (videos.length === 0) {
+    await submitBatchReparse(ids);
+    return;
+  }
+  batchReparseDialog.ids = ids;
+  batchReparseDialog.videoCount = videos.length;
+  batchReparseDialog.otherCount = ids.length - videos.length;
+  batchReparseDialog.totalDurationMs = videos.reduce((sum, v) => sum + (v.duration_ms || 0), 0);
+  batchReparseDialog.visible = true;
+};
+
+const batchReparseDialog = reactive({
+  visible: false, ids: [] as string[], videoCount: 0, otherCount: 0, totalDurationMs: 0,
+});
+
+const onBatchReparseModeConfirm = async (mode: VideoParseMode) => {
+  if (batchReparsing.value) return;
+  await submitBatchReparse(batchReparseDialog.ids, mode);
+};
+
+const submitBatchReparse = async (allIds: string[], videoParseMode?: VideoParseMode) => {
   const submissionGeneration = statusPollGeneration;
   const targetKbId = kbId.value;
   batchReparsing.value = true;
   try {
-    const res: any = await batchReparseKnowledge(targetKbId, ids);
+    const res: any = await batchReparseKnowledge(targetKbId, allIds, undefined, videoParseMode);
     if (statusPollingDisposed || submissionGeneration !== statusPollGeneration) return;
     if (res?.success) {
+      // A deep batch leaves out videos over the length limit; say which ones
+      // instead of letting them look reparsed.
+      const left: Array<{ id: string }> = res?.data?.skipped ?? [];
+      const leftIds = new Set(left.map((s) => s.id));
+      const ids = allIds.filter((id) => !leftIds.has(id));
       MessagePlugin.success(t('knowledgeBase.batchReparseSuccess', { count: ids.length }));
+      if (left.length > 0) {
+        const names = left
+          .map((s) => {
+            const card = cardList.value.find((c) => c.id === s.id);
+            return card?.file_name || card?.title || '';
+          })
+          .filter(Boolean)
+          .slice(0, 3)
+          .join('、');
+        MessagePlugin.warning(t('videoKnowledge.mode.batchReparse.skippedTooLong', { count: left.length, names }));
+      }
+      batchReparseDialog.visible = false;
       applyOptimisticBatchReparse(ids);
       clearSelection();
       batchMode.value = false;
@@ -1481,7 +1525,7 @@ type KnowledgeCard = {
   type?: string;
   updated_at?: string;
   file_type?: string;
-  video?: { duration_ms: number; status: string; stage?: string; thumbnail_id?: string };
+  video?: { duration_ms: number; status: string; stage?: string; thumbnail_id?: string; parse_mode?: string };
   isMore?: boolean;
   metadata?: any;
   error_message?: string;
@@ -2086,7 +2130,7 @@ const confirmRebuildKnowledge = async (index: number, item: KnowledgeCard) => {
     const result = await uploadConfirmStore.open({
       mode: 'reparse',
       kbInfo: kbInfo.value,
-      reparse: { knowledgeId: item.id, fileName, fileType, processOverrides },
+      reparse: { knowledgeId: item.id, fileName, fileType, processOverrides, lastPublishedMode: item.video?.parse_mode },
     });
     if (result.mode === 'reparse' && result.reparse) {
       await submitReparse(result.reparse.knowledgeId, result.processConfig);
@@ -2848,6 +2892,13 @@ const handleKBEditorSuccess = (kbIdValue: string) => {
     :pre-selected-tag-ids="batchTagPreSelectedIds"
     :confirm-loading="batchTagging"
     @update:visible="batchTagDialogVisible = $event" @confirm="onBatchTagConfirm" />
+
+  <!-- 批量重新解析：含视频时选择解析方式 -->
+  <BatchReparseModeDialog v-model:visible="batchReparseDialog.visible"
+    :video-count="batchReparseDialog.videoCount" :other-count="batchReparseDialog.otherCount"
+    :total-duration-ms="batchReparseDialog.totalDurationMs"
+    :kb-default="kbInfo?.video_config?.parse_mode" :loading="batchReparsing"
+    @confirm="onBatchReparseModeConfirm" />
 
 </template>
 <style>

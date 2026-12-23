@@ -387,6 +387,7 @@ const handleAction = (action: 'download' | 'edit' | 'view-trace' | 'reparse' | '
           </div>
           <button type="button" class="card-content-title" :title="item.file_name"
             @click.stop="onCardClick(item)">{{ item.file_name }}</button>
+          <span v-if="item.video?.parse_mode === 'deep'" class="card-deep-badge">{{ t('videoKnowledge.mode.deep.badge') }}</span>
           <div v-if="(canEdit || canDownload) && batchMode" class="card-nav-check" @click.stop>
             <t-checkbox
               class="card-select-checkbox"
@@ -1157,4 +1158,5 @@ const handleAction = (action: 'download' | 'edit' | 'view-trace' | 'reparse' | '
     color: var(--td-text-color-secondary);
   }
 }
+.card-deep-badge { flex: none; padding: 0 6px; border-radius: var(--app-radius-sm); font-size: var(--app-text-xs); line-height: 18px; background: var(--td-brand-color-1); color: var(--td-brand-color); white-space: nowrap; }
 </style>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { effectiveModelDefault, effectiveUtilityDefault } from './defaultSettingsState'
+import { effectiveDeepVisionDefault, effectiveModelDefault, effectiveUtilityDefault } from './defaultSettingsState'
 
 const models = [
   { id: 'chat-a', type: 'KnowledgeQA', status: 'active' },
@@ -61,4 +61,19 @@ test('vision-capable chat choices are usable without inheriting chat default fla
   const fallback = effectiveModelDefault(models, 'VLLM', 'deleted')
   assert.equal(fallback.model?.id, 'native')
   assert.equal(fallback.stale, true)
+})
+
+test('deep analysis slot never falls back to another workspace model', () => {
+  const models = [
+    { id: 'vision', type: 'VLLM', status: 'active', is_default: true },
+    { id: 'deep', type: 'VLLM', status: 'active' },
+    { id: 'chat', type: 'KnowledgeQA', status: 'active' },
+  ]
+  assert.deepEqual(effectiveDeepVisionDefault(models, 'deep'), { model: models[1], source: 'workspace', stale: false })
+  // Empty means "each knowledge base's own model", so it must not show the workspace default vision model.
+  assert.deepEqual(effectiveDeepVisionDefault(models, ''), { model: null, source: 'none', stale: false })
+  // A stale choice is flagged, not silently replaced.
+  assert.deepEqual(effectiveDeepVisionDefault(models, 'gone'), { model: null, source: 'none', stale: true })
+  // A non-vision model cannot be the deep model.
+  assert.deepEqual(effectiveDeepVisionDefault(models, 'chat'), { model: null, source: 'none', stale: true })
 })

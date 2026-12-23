@@ -289,7 +289,7 @@ func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 	llmModel, err := h.modelService.GetModelByID(ctx, req.LLMModelID)
 	if err != nil || llmModel == nil {
 		logger.Error(ctx, "LLM model not found")
-		c.Error(errors.NewBadRequestError("LLM模型不存在"))
+		c.Error(errors.NewBadRequestError("LLM模型不存在: " + req.LLMModelID + "（请重新选择模型）"))
 		return
 	}
 
@@ -298,7 +298,7 @@ func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 		embeddingModel, err := h.modelService.GetModelByID(ctx, req.EmbeddingModelID)
 		if err != nil || embeddingModel == nil {
 			logger.Error(ctx, "Embedding model not found")
-			c.Error(errors.NewBadRequestError("Embedding模型不存在"))
+			c.Error(errors.NewBadRequestError("Embedding模型不存在: " + req.EmbeddingModelID + "（请重新选择模型）"))
 			return
 		}
 	}
@@ -314,11 +314,14 @@ func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 	if req.VLMConfig != nil && req.Multimodal.Enabled && req.VLMConfig.ModelID != "" {
 		vllmModel, err := h.modelService.GetModelByID(ctx, req.VLMConfig.ModelID)
 		if err != nil || vllmModel == nil {
-			logger.Warn(ctx, "VLM model not found")
-		} else {
-			kb.VLMConfig.Enabled = req.VLMConfig.Enabled
-			kb.VLMConfig.ModelID = req.VLMConfig.ModelID
+			// Reject instead of dropping it: the reset above would otherwise
+			// save "multimodal off" and still answer 200.
+			logger.Error(ctx, "VLM model not found")
+			c.Error(errors.NewBadRequestError("VLM模型不存在: " + req.VLMConfig.ModelID + "（请重新选择模型）"))
+			return
 		}
+		kb.VLMConfig.Enabled = req.VLMConfig.Enabled
+		kb.VLMConfig.ModelID = req.VLMConfig.ModelID
 	}
 	if !kb.VLMConfig.Enabled {
 		kb.VLMConfig.ModelID = ""
@@ -329,12 +332,13 @@ func (h *InitializationHandler) UpdateKBConfig(c *gin.Context) {
 	if req.ASRConfig != nil && req.ASRConfig.Enabled && req.ASRConfig.ModelID != "" {
 		asrModel, err := h.modelService.GetModelByID(ctx, req.ASRConfig.ModelID)
 		if err != nil || asrModel == nil {
-			logger.Warn(ctx, "ASR model not found")
-		} else {
-			kb.ASRConfig.Enabled = true
-			kb.ASRConfig.ModelID = req.ASRConfig.ModelID
-			kb.ASRConfig.Language = req.ASRConfig.Language
+			logger.Error(ctx, "ASR model not found")
+			c.Error(errors.NewBadRequestError("ASR模型不存在: " + req.ASRConfig.ModelID + "（请重新选择模型）"))
+			return
 		}
+		kb.ASRConfig.Enabled = true
+		kb.ASRConfig.ModelID = req.ASRConfig.ModelID
+		kb.ASRConfig.Language = req.ASRConfig.Language
 	}
 
 	// 更新文档分块配置

@@ -457,6 +457,34 @@ func modelDebugChatAcceptsImages(model *types.Model) bool {
 	return err == nil && resolved.Spec.AcceptsImages()
 }
 
+// CheckDeepVisionModel sends one deep-analysis-shaped request (two images,
+// thinking switched off) to a saved model and reports each requirement on its
+// own. It makes a real upstream call, so it is admin-only like DebugModel, and
+// it reads the model through the tenant-scoped service, so another workspace's
+// model cannot be probed by ID.
+func (h *ModelHandler) CheckDeepVisionModel(c *gin.Context) {
+	ctx := c.Request.Context()
+	id := secutils.SanitizeForLog(c.Param("id"))
+	if id == "" {
+		c.Error(errors.NewBadRequestError("Model ID cannot be empty"))
+		return
+	}
+	model, err := h.service.GetModelByID(ctx, id)
+	if err != nil {
+		if err == service.ErrModelNotFound {
+			c.Error(errors.NewNotFoundError("Model not found"))
+			return
+		}
+		c.Error(errors.NewInternalServerError(err.Error()))
+		return
+	}
+	if !model.SupportsType(types.ModelTypeVLLM) {
+		c.Error(errors.NewBadRequestError("model must be a vision model"))
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": service.ProbeDeepVisionModel(ctx, model, nil)})
+}
+
 // DebugModel executes a saved model through the same service constructors used
 // by production calls and returns the complete normalized response. Credentials
 // stay server-side; the request preview contains only non-secret fields.

@@ -151,6 +151,9 @@ func (p *VideoProcessor) Handle(ctx context.Context, task *asynq.Task) (err erro
 	}
 	overrides, _ := knowledge.ProcessOverrides()
 	effective := ResolveProcessConfig(kb, overrides)
+	if run.ParseMode == types.VideoParseModeDeep {
+		return p.processDeep(ctx, fileSvc, path, meta, &run, &asset, knowledge, kb, effective)
+	}
 	if meta.HasAudio && effective.ASRConfig.IsASREnabled() {
 		if err = p.transcribe(ctx, path, &run, meta.DurationMS, effective.ASRConfig); err != nil {
 			return err
@@ -538,7 +541,16 @@ func (p *VideoProcessor) publish(ctx context.Context, asset *types.VideoAsset, r
 	}
 	return p.db.WithContext(ctx).Model(&types.VideoRun{}).Where("id = ?", run.ID).
 		Updates(map[string]any{"status": "completed", "stage": "completed", "published_at": time.Now(),
-			"processor_version": videoProcessorVersion, "failure_code": ""}).Error
+			"processor_version": p.finalProcessorVersion(run), "failure_code": ""}).Error
+}
+
+// finalProcessorVersion keeps a deep run's own version through publish. The
+// standard value would make a finished deep result look like a standard one.
+func (p *VideoProcessor) finalProcessorVersion(run *types.VideoRun) string {
+	if run.ParseMode == types.VideoParseModeDeep {
+		return media.DeepProcessorVersion
+	}
+	return videoProcessorVersion
 }
 
 func (s *knowledgeService) IndexVideoReplacement(ctx context.Context, kb *types.KnowledgeBase,

@@ -17,5 +17,24 @@ COPY go.mod go.sum ./
 COPY third_party/anydoc-go/go.mod third_party/anydoc-go/go.mod
 RUN go mod download && chmod -R a+rX "$GOMODCACHE"
 
+# rea-video drives the "deep" video parse mode (only the media worker calls it,
+# but one shared image keeps app and media-worker on a single build). The pinned
+# source is vendored in third_party/rea-video and the YuNet face model is baked
+# in, so nothing is downloaded when it runs. No [asr] extra and no stems models:
+# the worker passes --no-stems --no-asr --no-speakers (internal/media).
+ARG PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends python3-venv && \
+    rm -rf /var/lib/apt/lists/*
+COPY third_party/rea-video /opt/rea-video/src
+COPY third_party/rea-video-models /opt/rea-video/models
+RUN echo "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  /opt/rea-video/models/face_detection_yunet_2023mar.onnx" | sha256sum -c - && \
+    python3 -m venv /opt/rea-video/venv && \
+    /opt/rea-video/venv/bin/pip install --no-cache-dir -i "$PIP_INDEX_URL" -c /opt/rea-video/src/constraints.txt "/opt/rea-video/src[ocr]" && \
+    /opt/rea-video/venv/bin/pip uninstall -y opencv-python && \
+    /opt/rea-video/venv/bin/pip install --no-cache-dir --force-reinstall --no-deps -i "$PIP_INDEX_URL" -c /opt/rea-video/src/constraints.txt "opencv-python-headless" && \
+    ln -s /opt/rea-video/venv/bin/rea-video /usr/local/bin/rea-video && \
+    chmod -R a+rX /opt/rea-video
+
 WORKDIR /app
 CMD ["bash", "/source/deploy/run-app-source.sh"]

@@ -738,3 +738,28 @@ func policyHasCapability(policy middleware.APIKeyRoutePolicy, cap types.APIKeyCa
 	}
 	return false
 }
+
+// A service holding an API key fetches the frames a search result points at
+// (media.frame_path), so that route must need the retrieve capability, like
+// the video analysis it sits next to, and nothing broader.
+func TestVideoFrameRouteNeedsRetrieveCapabilityOnly(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	g := &rbacGuards{}
+	r := gin.New()
+	RegisterKnowledgeRoutes(r.Group("/api/v1"), &handler.KnowledgeHandler{}, g)
+
+	for _, path := range []string{
+		"/api/v1/knowledge/:id/video/frame/:frame_id",
+		"/api/v1/knowledge/:id/video/analysis",
+	} {
+		policy := mustLookupAPIKeyPolicy(t, g, http.MethodGet, path)
+		if !policy.RequireFullAccess || !policyHasCapability(policy, types.APIKeyCapabilityRetrieve) {
+			t.Fatalf("%s policy = %#v, want retrieve", path, policy)
+		}
+		for _, other := range []types.APIKeyCapability{types.APIKeyCapabilityIngest, types.APIKeyCapabilityChat, types.APIKeyCapabilityManageKnowledgeBases} {
+			if policyHasCapability(policy, other) {
+				t.Fatalf("%s must not grant %s", path, other)
+			}
+		}
+	}
+}

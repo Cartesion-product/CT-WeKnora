@@ -16,6 +16,8 @@ export interface UploadConfirmReparseSource {
   fileName?: string
   fileType?: string
   processOverrides?: KnowledgeProcessOverrides | null
+  /** Parse mode of the published run ('standard' | 'deep'); reparse pre-selects it. */
+  lastPublishedMode?: string
 }
 
 export interface UploadConfirmResult {

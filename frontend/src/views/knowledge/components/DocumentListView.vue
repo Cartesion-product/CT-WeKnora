@@ -350,6 +350,7 @@ const handleAction = (action: 'download' | 'edit' | 'reparse' | 'cancel-parse' |
             <div class="row-title-line">
               <button type="button" class="row-file-name" :title="item.description ? `${item.file_name}\n${item.description}` : item.file_name"
                 @click.stop="emit('open', item)">{{ item.file_name }}</button>
+              <span v-if="item.video?.parse_mode === 'deep'" class="row-deep-badge">{{ t('videoKnowledge.mode.deep.badge') }}</span>
             </div>
             <span class="row-file-meta">
               <span class="row-source"><t-icon :name="getSourceInfo(item).icon" />{{ getSourceInfo(item).label }}</span>
@@ -964,4 +965,5 @@ const handleAction = (action: 'download' | 'edit' | 'reparse' | 'cancel-parse' |
 @media (prefers-reduced-motion: reduce) {
   .doc-list-view, .icon-spin { animation: none; }
 }
+.row-deep-badge { flex: none; margin-left: 6px; padding: 0 6px; border-radius: var(--app-radius-sm); font-size: var(--app-text-xs); line-height: 18px; background: var(--td-brand-color-1); color: var(--td-brand-color); white-space: nowrap; }
 </style>

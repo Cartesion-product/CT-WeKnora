@@ -92,6 +92,13 @@ func (r *graphSearchEvidenceRepository) attachGraphVideoMedia(ctx context.Contex
 			EvidenceID: row.EvidenceID, Modality: row.Modality, ProcessingRunID: row.RunID,
 			StartMS: row.StartMS, EndMS: row.EndMS, FrameMS: row.FrameMS}
 	}
+	refs := make([]*types.MediaReference, 0, len(byChunk))
+	for _, ref := range byChunk {
+		refs = append(refs, ref)
+	}
+	if err := AttachVideoFrames(ctx, r.db, refs); err != nil {
+		return err
+	}
 	for i := range rows {
 		rows[i].Media = byChunk[rows[i].ID]
 	}

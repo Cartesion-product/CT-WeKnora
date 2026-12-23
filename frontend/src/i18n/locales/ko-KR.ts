@@ -13,6 +13,58 @@ export default {
     seek: '이 시간으로 이동', frame: '프레임',
     sourceUpdated: '이 인용은 이전 동영상 버전의 것입니다. 자동 이동을 중지했습니다. 현재 구간을 확인하세요.',
     modality: { asr: '음성', ocr: '화면 텍스트', vlm: '화면 설명' },
+    mode: {
+      groupLabel: '동영상 분석 방식', defaultGroupLabel: '이 지식베이스의 기본 동영상 분석 방식',
+      libraryDefault: '기본값', unavailable: '사용 불가', selected: '선택됨',
+      bestFor: '적합한 용도', youGet: '결과물', cost: '비용',
+      openSettings: '설정 열기', chooseStandard: '심층 분석이 선택되었지만 지금은 사용할 수 없습니다. 표준 분석으로 바꾼 뒤 계속하세요.',
+      defaultNote: '이후 업로드하거나 다시 분석하는 동영상에만 적용됩니다. 이미 게시된 동영상은 다시 분석되지 않습니다. 업로드할 때 동영상별로 다른 방식을 고를 수도 있습니다.',
+      standard: { title: '표준 분석 · 프레임 추출 + OCR', summary: '일정 간격으로 프레임을 추출해 화면 텍스트를 인식하고, 설정에 따라 영상 설명과 음성 전사를 추가합니다. 처리가 빠릅니다.', bestFor: '일상적인 수집: 교육 녹화, 회의 녹화, 긴 동영상이나 일괄 업로드처럼 내용을 검색하고 원본 위치로 이동하려는 경우.', youGet: '검색 가능한 텍스트, 타임스탬프, 원본 동영상 재생.', cost: '빠르며 일괄 처리에 적합합니다.' },
+      deep: { title: '심층 분석 · 분해와 재현', summary: '컷 리듬과 화면 구성을 분해하고 샷마다 근거를 제시합니다. 측정한 내용과 시각 모델이 프레임에서 읽어 낸 내용을 구분해 표시합니다. 시간이 더 걸리며 사용 가능한 시각 모델이 필요합니다.', bestFor: '중요한 동영상: 제품 시연, 사용법 튜토리얼, 짧은 홍보 영상이나 참고 영상처럼 단계별 세부 내용이나 편집 기법을 파악해야 하는 경우.', youGet: '리듬 개요, 샷 타임라인, 샷별 5가지 항목(피사체, 동작, 장면, 구도, 카메라 움직임), 확인이 필요한 목록.', cost: '더 느리며 동영상 길이의 약 1~2배가 걸리고 모델 호출이 추가됩니다.', badge: '심층', costBatch: '이번 묶음의 동영상 {count}개는 심층 분석으로 처리되며 표준 분석보다 훨씬 오래 걸립니다.', dialogDescription: '심층 분석은 동영상을 샷으로 나누고 샷마다 근거를 수집합니다. 완료되면 동영상 상세에서 리듬과 샷을 볼 수 있습니다.' },
+      reason: { switch_off: '관리자가 동영상 심층 분석을 아직 켜지 않았습니다.', too_long: '동영상이 심층 분석 길이 한도를 넘습니다. 잘라 내거나 표준 분석을 선택하세요.', no_model: '사용 가능한 심층 분석용 시각 모델이 없습니다.' },
+      batchReparse: { title: '일괄 재분석', subtitle: '선택한 항목에 동영상 {count}개가 포함되어 있습니다. 분석 방식을 선택하세요.', groupLabel: '이번 묶음의 동영상 분석 방식', otherNote: '동영상이 아닌 문서 {count}개는 이 선택의 영향을 받지 않습니다.', tooLongNote: '심층 분석에는 길이 제한이 있습니다. 제한을 넘는 동영상은 건너뛰며 제출 후 알려 드립니다. 나머지는 그대로 처리됩니다.', confirm: '{count}개 재분석', deepCost: '동영상 {count}개, 총 {duration}, 예상 {min}~{max}분 (모델 호출 별도).', skippedTooLong: '동영상 {count}개가 심층 분석 길이 제한을 넘어 재분석되지 않았습니다: {names}. 표준 분석을 선택하거나 영상을 줄여 다시 시도하세요.' },
+    },
+    remake: {
+      modeLabel: '재현 방식', mode: { faithful: '그대로 재현', inspired: '구조만 참고' },
+      modeHint: { faithful: '직접 만들었거나 사용 허락을 받은 소재에 적합합니다. 샷별로 다시 만듭니다.', inspired: '다른 영상을 참고할 때 적합합니다. 리듬과 구조만 가져오고 화면은 따라 하지 않습니다.' },
+      steps: '샷별 단계', progress: '{done} / {total} 완료', localOnly: '체크 표시는 이 페이지에만 남고 새로고침하면 사라집니다.', noDescription: '이 샷에는 글로 된 설명이 없습니다',
+      keep: '참고할 구조', noAdvice: '여기에는 영상 자체의 리듬, 도입부, 스타일만 나옵니다. 무엇을 유지하고 바꿀지는 직접 판단하세요.', assets: '제작 방식', prompts: '샷별 프롬프트', noPrompts: '쓸 만한 화면 설명이 있는 샷이 없어 프롬프트를 만들지 않았습니다.',
+      copy: '복사', copyAll: '모두 복사', copied: '복사됨', copyFailed: '복사 실패',
+    },
+    export: {
+      download: '다운로드', failed: '내보내기 실패: {message}', noSubtitles: '심층 분석은 아직 자막을 만들지 않아 SRT 파일이 없습니다.',
+      schema: '데이터 형식', processor: '처리기 버전', model: '분석 모델', engine: '엔진 버전',
+      format: {
+        zip: { title: '전체 패키지', desc: '보고서, 웹 보고서, 구조화 데이터, 샷별 키프레임' },
+        html: { title: '웹 보고서', desc: '바로 열거나 전달할 수 있는 단일 HTML 파일' },
+        md: { title: 'Markdown 보고서', desc: '문서나 노트에 붙여 넣기 쉬운 텍스트' },
+        json: { title: '구조화 데이터', desc: '프로그램이 읽을 수 있는 전체 분석 결과' },
+      },
+    },
+    analysis: {
+      tabs: '심층 분석 내용', tab: { overview: '개요', shots: '샷', remake: '재현', export: '내보내기' },
+      summary: '전체 요약', hook: '도입부', style: '스타일', basedOn: '근거 샷', noOverview: '이번에는 전체 요약이 만들어지지 않았습니다. "확인 필요"를 참고하거나 다시 분석하세요.',
+      pacing: '리듬', shotCount: '샷 수', avgShot: '평균 길이', cutsPerMinute: '분당 컷 수', pacingClass: '리듬 유형',
+      pacingClasses: { calm: '차분함', steady: '안정적', dynamic: '역동적', fast: '빠른 컷', variable: '변속' },
+      segmentBar: '샷 타임라인, 클릭하면 이동', shotBarLabel: '샷 {index}, {start}부터 {end}까지', cutDensity: '{seconds}초당 컷 밀도',
+      pending: '확인 필요', pendingCount: '확인 필요 {count}건', nothingPending: '확인할 항목이 없습니다.', viewPendingShots: '확인 필요한 샷만 보기',
+      toConfirm: '확인 필요', shotN: '샷 {index}', wholeVideo: '전체 영상',
+      runInfo: '버전 {version} · 모델 {model} · 모델 호출 {calls}회 · {seconds}초', budgetExhausted: '모델 호출 예산을 모두 사용했습니다. 일부 내용이 빠졌을 수 있습니다.', loadFailed: '심층 분석 결과를 불러올 수 없습니다',
+      all: '전체', filterProduction: '제작 방식', onlyPending: '확인 필요만', followPlayback: '재생 따라가기',
+      noShots: '조건에 맞는 샷이 없습니다.', expand: '자세히 보기', collapse: '접기', fiveDimensions: '5가지 항목 설명',
+      notApplicable: '해당 없음', unavailable: '읽지 못함',
+      dimension: { subject: '피사체', action: '동작', scene: '장면', composition: '구도', camera: '카메라' },
+      provenance: { measured: '측정', seen: '이미지 판독', summary: '요약' },
+      provenanceHint: { measured: '프로그램이 화면을 직접 측정한 값입니다', seen: '시각 모델이 키프레임을 보고 읽은 내용으로 틀릴 수 있습니다', summary: '위 내용을 바탕으로 요약한 것입니다' },
+      production: { live_action: '실사 촬영', ai_video: 'AI 생성 영상', avatar: 'AI 아바타', cg_3d: '3D 렌더링', code_render: '코드/템플릿 렌더링', screen_capture: '화면 녹화/스크린샷', still_motion: '정지 이미지 + 줌·패닝', static_hold: '정지 화면 유지', anim_2d: '2D 애니메이션', stop_motion: '스톱모션', film_footage: '영화·드라마 영상' },
+      productionHint: { live_action: '카메라나 휴대폰으로 촬영한 실제 영상입니다.', ai_video: '텍스트나 이미지로 영상을 만드는 모델이 생성한 영상으로, 촬영한 것이 아닙니다.', avatar: 'AI가 움직이는 가상 인물이 말하는 영상입니다.', cg_3d: 'Blender, C4D, 언리얼 등으로 렌더링한 3D 영상입니다.', code_render: '코드나 템플릿으로 만든 글자, 차트, UI, 슬라이드형 카드, 모션 그래픽입니다.', screen_capture: '컴퓨터나 휴대폰 화면을 녹화했거나, 웹 페이지·앱 화면을 캡처한 영상입니다.', still_motion: '정지 이미지 한 장에 줌인·줌아웃·패닝을 준 영상입니다(켄 번스 효과).', static_hold: '이미지나 카드가 움직임 없이 멈춰 있는 화면입니다.', anim_2d: '손그림 프레임, Live2D, After Effects 캐릭터 애니메이션 같은 2D 애니메이션입니다.', stop_motion: '실물, 점토, 종이 인형을 한 컷씩 촬영해 만든 애니메이션입니다.', film_footage: '영화, 드라마, 숏드라마에서 잘라 넣은 영상으로, 영화 해설이나 모음 영상에 흔합니다.' },
+      productionNote: '제작 방식은 먼저 프로그램이 화소 통계로 추정하고, 그다음 시각 모델이 프레임을 보고 확인합니다. 스톱모션, 2D 애니메이션, 영화·드라마 영상은 화소로 판별할 수 없어 모델만 판단하므로 틀릴 가능성이 더 큽니다.',
+      transition: { cut: '하드 컷', jump: '점프 컷', flash: '플래시', fade: '페이드', dissolve: '디졸브', wipe: '와이프', slide: '슬라이드', zoom: '줌 전환', whip: '휩 팬', spin: '회전', blur: '블러 전환', glitch: '글리치', shake: '흔들림', effect: '효과 전환' },
+      camera: { static: '고정 카메라', static_with_subject_motion: '고정 카메라(피사체는 움직임)', planar_zoom_pan: '평면 줌·패닝', handheld_like: '핸드헬드 느낌', smooth_move: '부드러운 카메라 이동' },
+      legendTitle: '제작 방식 설명', legendToggle: '이 이름들은 무슨 뜻인가요?',
+      pendingHint: '"확인 필요"는 시스템이 스스로 표시한 의문점입니다. 어떤 샷에서 모델이 읽지 못한 항목이거나, 만들어지지 않은 전체 요약이 해당됩니다. 여기에는 확인 버튼도 저장되는 상태도 없습니다. 시간을 누르면 그 위치로 이동하므로 원본 영상과 비교해 보세요. 판단한 뒤에 다시 돌아와서 처리할 필요는 없습니다. 내용을 채우려면 영상을 다시 분석하세요.', pendingAction: '처리 방법',
+      checklistHint: '리메이크할 때 쓰는 자체 점검 목록입니다. 샷을 촬영하거나 만들 때마다 체크해서 진행 상황을 볼 수 있습니다. 체크는 현재 페이지에만 남고 저장되지 않으며, 새로 고침하거나 닫으면 지워집니다. 분석 결과에 영향을 주지 않고 다른 사람과 공유되지도 않습니다.',
+    },
   },
   documentProgress: {
     "queueView": "큐 작업",
@@ -4745,6 +4797,9 @@ export default {
         model: {
           max_concurrency: '백그라운드 작업(문서 색인/보강)이 단일 모델에 대해 갖는 기본 동시 호출 상한이며, 모델 ID 기준으로 모든 복제본이 공유합니다. 매 호출마다 실시간으로 읽고 재시작 없이 즉시 적용됩니다. 0 또는 음수는 기본 상한을 해제합니다(각 모델은 모델 관리에서 설정한 자체 상한을 계속 준수함). 백그라운드 작업에만 영향을 주며 대화형 채팅에는 영향을 주지 않습니다.'
         },
+        video: {
+          deep_analysis_enabled: '동영상 심층 분석(리듬, 화면 스타일 분해, 재현 계획)을 사용할 수 있는지 여부입니다. 기본값은 꺼짐입니다. 꺼져 있는 동안 심층 분석으로 결정되는 업로드나 재분석 요청은 거부되며 표준 분석으로 바꾸라는 안내가 표시됩니다. 자동으로 표준으로 바뀌지는 않습니다. 변경 사항은 재시작 없이 즉시 적용됩니다.'
+        },
         asynq: {
           core_concurrency: '문서 및 수동 파싱의 프로세스별 보장 동시성입니다. 공유 탄력 풀도 사용할 수 있습니다. 최소 1, 서비스 재시작이 필요합니다.',
           postprocess_concurrency: '파싱 마무리 및 보강 작업 분배 전용 프로세스별 동시성입니다. 최소 1, 서비스 재시작이 필요합니다.',
@@ -4776,6 +4831,9 @@ export default {
       keyLabels: {
         model: {
           max_concurrency: '모델 기본 동시 처리 상한'
+        },
+        video: {
+          deep_analysis_enabled: '동영상 심층 분석 사용'
         },
         asynq: {
           core_concurrency: '핵심 파싱 보장 동시성',
@@ -7223,6 +7281,11 @@ export default {
         description: '오디오·비디오 전사의 기본 선택입니다.',
         none: '사용 가능한 음성 인식 모델이 없어 전사를 사용할 수 없습니다.',
       },
+      deepVision: {
+        label: '심층 분석용 비전 모델',
+        description: '동영상 심층 분석에서 샷마다 이미지를 볼 때 호출하는 비전 모델입니다. 한 번의 요청에 여러 이미지를 받을 수 있고 사고 기능을 끌 수 있어야 합니다.',
+        none: '설정하지 않으면 심층 분석은 각 지식 베이스의 비전 모델을 사용합니다. 멀티모달이 꺼진 지식 베이스에서는 실행할 수 없습니다.',
+      },
     },
     hints: {
       workspace: '워크스페이스 설정을 사용 중입니다.',
@@ -7231,6 +7294,15 @@ export default {
       followChat: '설정 안 됨. 기본 대화 모델을 따릅니다: {name}',
       staleFallback: '선택한 모델이 삭제되었거나 사용할 수 없습니다. 현재 대체 모델: {name}',
       staleNone: '선택한 모델이 삭제되었거나 사용할 수 없으며, 대체할 모델도 없습니다.',
+      deepFollowsKnowledgeBase: '설정하지 않으면 심층 분석은 각 지식 베이스의 비전 모델을 사용합니다. 멀티모달이 꺼진 지식 베이스에서는 실행할 수 없습니다.',
+      deepStale: '선택한 모델이 삭제되었거나 사용할 수 없습니다. 다시 선택하세요. 그동안은 각 지식 베이스의 비전 모델을 사용합니다.',
+    },
+    deepCheck: {
+      placeholder: '설정 안 함(각 지식 베이스의 비전 모델 사용)', button: '이 모델 점검', needsModel: '먼저 모델을 선택하세요. 점검은 실제로 모델을 한 번 호출하므로 비용이 발생합니다.',
+      scope: '모델만 점검합니다. 미디어 컨테이너에 rea-video가 설치되어 있는지는 배포 인수 단계에서 확인합니다.', failed: '점검 실패: {message}',
+      checks: { usable: '모델 응답', multi_image: '여러 이미지를 한 번에 전달', thinking_off: '사고 끄기 가능' },
+      status: { ok: '통과', warn: '주의', fail: '실패' },
+      detail: { no_endpoint: '모델에 엔드포인트나 키가 설정되어 있지 않습니다', unreachable: '모델 엔드포인트에 연결할 수 없습니다', bad_endpoint: '엔드포인트 주소가 올바르지 않습니다', empty_answer: '모델이 아무것도 반환하지 않았습니다', no_switch: '이 모델에는 사고를 끄는 스위치가 없어 심층 분석이 느릴 수 있습니다', still_thinking: '요청에서 사고를 껐지만 모델이 추론 내용을 계속 반환해 심층 분석이 느릴 수 있습니다' },
     },
     webSearch: {
       label: '기본 검색 엔진',

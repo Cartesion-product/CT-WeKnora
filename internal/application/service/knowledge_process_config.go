@@ -7,6 +7,7 @@ import (
 
 	werrors "github.com/Tencent/WeKnora/internal/errors"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/media"
 	"github.com/Tencent/WeKnora/internal/types"
 )
 
@@ -55,6 +56,7 @@ func ResolveProcessConfig(kb *types.KnowledgeBase, overrides *types.KnowledgePro
 		ImagePipelineID:          types.ResolveImagePipelineID(&imageCfg),
 		ImagePipelineParams:      imageCfg.ImagePipelineParams,
 	}
+	eff.VideoConfig.ParseMode = types.ResolveVideoParseMode(eff.VideoConfig.ParseMode, nil)
 	if overrides == nil {
 		return eff
 	}
@@ -83,6 +85,9 @@ func ResolveProcessConfig(kb *types.KnowledgeBase, overrides *types.KnowledgePro
 	}
 	if overrides.ASRConfig != nil {
 		eff.ASRConfig = *overrides.ASRConfig
+	}
+	if overrides.VideoParseMode != nil {
+		eff.VideoConfig.ParseMode = types.ResolveVideoParseMode(eff.VideoConfig.ParseMode, overrides.VideoParseMode)
 	}
 	if overrides.QuestionGenerationConfig != nil {
 		base := eff.QuestionGenerationConfig
@@ -211,6 +216,57 @@ func ValidateProcessOverrides(
 		return nil
 	}
 	return validateEffectiveProcessOverrides(ResolveProcessConfig(kb, overrides), fileTypes)
+}
+
+// ValidateVideoParseModeAllowed resolves this video's parse mode (explicit
+// per-call choice -> knowledge base default -> standard) and rejects deep
+// while the instance-wide master switch is off or no vision model would be
+// used. Unlike ValidateProcessOverrides, this must run even when overrides is
+// nil: the knowledge base default alone can resolve to deep, and the master
+// switch is independent of the knowledge base's own configuration, so "the
+// caller sent nothing" cannot be read as "already validated". Never silently
+// downgrades to standard — see
+// docs/design/2026-11-26-video-deep-analysis-upgrade.md §3.1.
+func ValidateVideoParseModeAllowed(ctx context.Context, kb *types.KnowledgeBase, overrides *types.KnowledgeProcessOverrides) (string, error) {
+	var override *string
+	if overrides != nil {
+		override = overrides.VideoParseMode
+	}
+	mode := types.ResolveVideoParseMode(kb.VideoConfig.Effective().ParseMode, override)
+	if mode != types.VideoParseModeDeep {
+		return mode, nil
+	}
+	if !media.DeepAnalysisEnabled() {
+		return "", werrors.NewBadRequestError("视频深度解析功能当前未启用，请改选标准解析")
+	}
+	if err := ValidateDeepVisionModel(ctx, kb, overrides); err != nil {
+		return "", err
+	}
+	return mode, nil
+}
+
+// ValidateDeepVisionModel refuses a deep request that has no vision model to
+// call, so the user hears it now instead of from a failed run. The worker
+// checks again (and also that the model has an endpoint and key); this only
+// covers what can be decided from configuration.
+//
+// The workspace's deep model is read from the tenant in ctx, which is the
+// knowledge base's own workspace only when the caller is not working through a
+// share. When there is no tenant in ctx, or it is another workspace's, the
+// answer is unknown, so the check passes and the worker decides.
+func ValidateDeepVisionModel(ctx context.Context, kb *types.KnowledgeBase, overrides *types.KnowledgeProcessOverrides) error {
+	tenant, ok := types.TenantInfoFromContext(ctx)
+	if !ok || tenant.ID != kb.TenantID {
+		return nil
+	}
+	workspaceModel := ""
+	if tenant.DefaultSettings != nil {
+		workspaceModel = tenant.DefaultSettings.DeepVisionModelID
+	}
+	if ResolveProcessConfig(kb, overrides).DeepVisionModelID(workspaceModel) != "" {
+		return nil
+	}
+	return werrors.NewBadRequestError("深度解析需要视觉模型：请在知识库设置里开启多模态并选择视觉模型，或在默认设置里指定深度视觉模型，也可以改选标准解析")
 }
 
 // Validate the final config, including the legacy enableMultimodel argument

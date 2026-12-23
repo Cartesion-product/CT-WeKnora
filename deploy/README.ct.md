@@ -46,6 +46,31 @@ docker compose -f docker-compose.ct.yml up -d --force-recreate app
 
 The first app start runs database migrations. Back up the database before upgrading to a newer fork revision. Keep `SYSTEM_AES_KEY` stable: changing it makes encrypted model credentials unreadable.
 
+## Publish the SenseDeep API reference
+
+Build the documentation using Node.js 24 from the repository root:
+
+```bash
+cd website-docs
+npm ci
+npm run build:docs
+```
+
+Copy the resulting `website-docs/.vitepress/dist/` directory to the same location in
+`/home/chitong_application/CT-WeKnora` on the Docker host, including the hidden
+`.vitepress` parent. The frontend mounts this directory read-only and serves it under
+`/docs/`. After deploying the Compose and Nginx changes, recreate the frontend:
+
+```bash
+docker compose -f docker-compose.ct.yml up -d --build --no-deps frontend
+```
+
+The app's API documentation link opens `/docs/04-api/01-api-overview`.
+The video API reference is at `/docs/04-api/02-api-video`. After the first
+deployment, rebuild or sync the documentation files into the same mounted
+directory for documentation-only updates. The optional backend Swagger UI
+uses `docs/docs.go` and follows the app's usual update procedure.
+
 ## Source updates
 
 The app reads the repository at `/source` and recompiles the Go binary on every container start. Go dependencies are downloaded into the image during `docker compose build` using `GOPROXY` (default `https://goproxy.cn`); runtime compilation is offline. Frontend dependencies are also installed during image build, then its mounted source is compiled before Nginx starts. DocReader copies mounted Python code and regenerates protobuf bindings. After pulling new source onto the Docker host:
@@ -57,6 +82,26 @@ docker compose -f docker-compose.ct.yml ps
 ```
 
 The restart command may return before Go and frontend compilation complete. Watch `docker compose -f docker-compose.ct.yml logs -f app frontend docreader`. Changes to `go.mod`, `go.sum`, `frontend/package-lock.json`, or Python dependencies require rebuilding the source images and recreating services. A changed upstream runtime image also requires a rebuild. Source mode intentionally trades longer restarts and larger images for bind-mounted code updates.
+
+## Video deep analysis
+
+The "deep" parse mode runs the pinned [rea-video](https://github.com/JuneYaooo/rea-video) (Apache-2.0, commit `c11f1bd8`) as a subprocess in `media-worker`. It is vendored unmodified in `third_party/rea-video` (see its `UPSTREAM.md`) and installed by `deploy/Dockerfile.app-source` into `/opt/rea-video/venv`, with Python dependencies pinned by `third_party/rea-video/constraints.txt`. `app` and `media-worker` share that Dockerfile, so both images carry it; only `media-worker` calls it. The YuNet face model is baked into `/opt/rea-video/models` (sha256 checked at build) and OCR models ship inside the `rapidocr-onnxruntime` wheel, so nothing is downloaded at run time. The worker passes `--no-stems --no-asr --no-speakers --no-whole --no-moments`, which are the stages that would otherwise download from github.com or need video input.
+
+Build argument: `PIP_INDEX_URL` (default `https://pypi.tuna.tsinghua.edu.cn/simple`), override it in `.env` if that mirror is unreachable. Rebuilding the image is only needed when `third_party/rea-video` or the Dockerfile changes; the Go code that drives it is still compiled from `/source` on every start.
+
+To turn the mode on: System Settings > Runtime > `video.deep_analysis_enabled` (applies immediately, API process only), then in Default Settings pick the deep vision model and press the check button. Optional limits are `.env` variables read by `media-worker`: `VIDEO_DEEP_TIMEOUT_MIN` (40), `VIDEO_DEEP_MAX_MINUTES` (10), `VIDEO_DEEP_MAX_SHOTS` (120), `VIDEO_DEEP_MAX_VLM_CALLS` (240), `VIDEO_DEEP_MIN_COVERAGE` (0.6).
+
+Check that the image can run offline (no real model is called; takes a few minutes, mostly compiling the Go test):
+
+```bash
+mkdir -p /tmp/deep-accept && chmod 777 /tmp/deep-accept
+docker run --rm --network none --user appuser --entrypoint bash \
+  -v /home/chitong_application/CT-WeKnora:/source:ro \
+  -v /home/chitong_application/CT-WeKnora/deploy/accept-deep-media.sh:/accept.sh:ro \
+  -v /tmp/deep-accept:/work ct-weknora-media-worker /accept.sh
+```
+
+It should end with `--- PASS: TestE2EReaVideoThroughProxy` and `shots: 3 [0.0, 4.0, 8.0]`.
 
 ## Model and registration limits
 

@@ -462,7 +462,11 @@ type KnowledgeListReparsePayload struct {
 	TenantID        uint64                     `json:"tenant_id"`
 	KnowledgeIDs    []string                   `json:"knowledge_ids"`
 	ProcessConfig   *KnowledgeProcessOverrides `json:"process_config,omitempty"`
-	Initiator       TaskInitiator              `json:"initiator,omitempty"`
+	// VideoParseMode is merged into each video's own stored overrides, so a
+	// batch can switch parse mode without replacing every video's other
+	// settings (ProcessConfig replaces them wholesale). Non-video items ignore it.
+	VideoParseMode *string       `json:"video_parse_mode,omitempty"`
+	Initiator      TaskInitiator `json:"initiator,omitempty"`
 }
 
 // KnowledgeMovePayload represents the knowledge move task payload

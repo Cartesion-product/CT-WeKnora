@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Tencent/WeKnora/internal/media"
 	"github.com/Tencent/WeKnora/internal/sandbox"
 	"github.com/gin-gonic/gin"
 )
@@ -26,6 +27,7 @@ var DeploymentCapabilityKeys = []string{
 	"settings.sandbox.host",
 	"settings.sandbox.remote",
 	"settings.sandbox.user_allocation",
+	"video.deep_analysis",
 }
 
 // DeploymentCapability describes whether a deployment exposes a feature route.
@@ -57,6 +59,16 @@ type DeploymentFeatureAvailability struct {
 	SandboxHost           bool
 	SandboxRemote         bool
 	SandboxUserAllocation bool
+}
+
+// deepAnalysisCapability reports the instance-wide master switch for deep video
+// parsing. It is read live (see overlayLiveDockerSandboxCapability) because an admin can
+// flip it without a restart.
+func deepAnalysisCapability() DeploymentCapability {
+	if media.DeepAnalysisEnabled() {
+		return DeploymentCapability{Supported: true}
+	}
+	return DeploymentCapability{Supported: false, Reason: "deep_analysis_disabled"}
 }
 
 func supportedDeploymentCapability(supported bool) DeploymentCapability {
@@ -131,6 +143,7 @@ func BuildDeploymentCapabilities(
 			"settings.sandbox.host":            sandboxHost,
 			"settings.sandbox.remote":          sandboxRemote,
 			"settings.sandbox.user_allocation": sandboxUserAllocation,
+			"video.deep_analysis":              deepAnalysisCapability(),
 		},
 	}
 }
@@ -157,7 +170,8 @@ func (h *SystemHandler) GetDeploymentCapabilities(c *gin.Context) {
 
 // overlayLiveDockerSandboxCapability replaces the startup snapshot's Docker
 // flag with the live 3-tier value so a System Settings toggle is visible
-// without restarting the process.
+// without restarting the process. The deep video analysis switch is overlaid
+// the same way for the same reason.
 func overlayLiveDockerSandboxCapability(data DeploymentCapabilitiesData) DeploymentCapabilitiesData {
 	caps := make(map[string]DeploymentCapability, len(data.Capabilities))
 	for key, capability := range data.Capabilities {
@@ -173,6 +187,7 @@ func overlayLiveDockerSandboxCapability(data DeploymentCapabilitiesData) Deploym
 		docker.Reason = "route_not_registered"
 	}
 	caps["settings.sandbox.docker"] = docker
+	caps["video.deep_analysis"] = deepAnalysisCapability()
 	data.Capabilities = caps
 	return data
 }

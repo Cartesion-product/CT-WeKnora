@@ -40,20 +40,32 @@ type VideoListInfo struct {
 	Status      string `json:"status"`
 	Stage       string `json:"stage,omitempty"`
 	ThumbnailID string `json:"thumbnail_id,omitempty"`
+	// ParseMode is the mode of the published run (what the reader is looking
+	// at), not of a newer run still processing. Empty reads as standard.
+	ParseMode string `json:"parse_mode,omitempty"`
 }
 
 type VideoRun struct {
-	ID               string     `json:"id" gorm:"type:varchar(36);primaryKey"`
-	TenantID         uint64     `json:"tenant_id"`
-	KnowledgeID      string     `json:"knowledge_id" gorm:"type:varchar(36)"`
-	ProcessorVersion string     `json:"processor_version" gorm:"type:varchar(64)"`
-	Status           string     `json:"status" gorm:"type:varchar(32)"`
-	CompletedWindows int        `json:"completed_windows"`
-	TotalWindows     int        `json:"total_windows"`
-	Stage            string     `json:"stage" gorm:"type:varchar(32)"`
-	FailureCode      string     `json:"failure_code,omitempty" gorm:"type:varchar(100)"`
-	CreatedAt        time.Time  `json:"created_at"`
-	PublishedAt      *time.Time `json:"published_at,omitempty"`
+	ID               string `json:"id" gorm:"type:varchar(36);primaryKey"`
+	TenantID         uint64 `json:"tenant_id"`
+	KnowledgeID      string `json:"knowledge_id" gorm:"type:varchar(36)"`
+	ProcessorVersion string `json:"processor_version" gorm:"type:varchar(64)"`
+	Status           string `json:"status" gorm:"type:varchar(32)"`
+	CompletedWindows int    `json:"completed_windows"`
+	TotalWindows     int    `json:"total_windows"`
+	Stage            string `json:"stage" gorm:"type:varchar(32)"`
+	FailureCode      string `json:"failure_code,omitempty" gorm:"type:varchar(100)"`
+	// ParseMode is frozen at run-creation time (upload, reparse, or clone) so
+	// a later change to the knowledge base's default, or a mid-flight retry,
+	// cannot silently change which pipeline this run uses. Empty reads as
+	// standard, matching every run created before this field existed.
+	ParseMode string `json:"parse_mode,omitempty" gorm:"type:varchar(16)"`
+	// AnalysisJSON is the deep-mode structured result (see VideoAnalysis).
+	// Empty for standard runs. It is not serialized on status responses: it
+	// can be large, and is served by the dedicated analysis endpoint.
+	AnalysisJSON string     `json:"-" gorm:"column:analysis_json;type:text"`
+	CreatedAt    time.Time  `json:"created_at"`
+	PublishedAt  *time.Time `json:"published_at,omitempty"`
 }
 
 type VideoSegment struct {
@@ -132,4 +144,15 @@ type MediaReference struct {
 	StartMS         *int64 `json:"start_ms,omitempty"`
 	EndMS           *int64 `json:"end_ms,omitempty"`
 	FrameMS         *int64 `json:"frame_ms,omitempty"`
+	// FrameID and FramePath locate this segment's first frame so another
+	// service can fetch the picture. FramePath is relative to the API host; the
+	// caller prefixes the base URL it already uses, and sends the same
+	// credentials it used for the search.
+	FrameID   string `json:"frame_id,omitempty"`
+	FramePath string `json:"frame_path,omitempty"`
+}
+
+// VideoFramePath is the API-key readable route of one keyframe.
+func VideoFramePath(knowledgeID, frameID string) string {
+	return "/api/v1/knowledge/" + knowledgeID + "/video/frame/" + frameID
 }

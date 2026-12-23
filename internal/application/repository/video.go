@@ -22,6 +22,23 @@ func (r *VideoRepository) GetAsset(ctx context.Context, tenantID uint64, knowled
 	return &asset, nil
 }
 
+// ListAssets returns the assets for the given knowledge IDs in one query,
+// keyed by knowledge ID. IDs without an asset are simply absent.
+func (r *VideoRepository) ListAssets(ctx context.Context, tenantID uint64, knowledgeIDs []string) (map[string]types.VideoAsset, error) {
+	out := make(map[string]types.VideoAsset, len(knowledgeIDs))
+	if len(knowledgeIDs) == 0 {
+		return out, nil
+	}
+	var assets []types.VideoAsset
+	if err := r.db.WithContext(ctx).Where("tenant_id = ? AND knowledge_id IN ?", tenantID, knowledgeIDs).Find(&assets).Error; err != nil {
+		return nil, err
+	}
+	for _, a := range assets {
+		out[a.KnowledgeID] = a
+	}
+	return out, nil
+}
+
 func (r *VideoRepository) GetCurrentRun(ctx context.Context, tenantID uint64, knowledgeID string) (*types.VideoRun, error) {
 	var asset types.VideoAsset
 	if err := r.db.WithContext(ctx).Where("tenant_id = ? AND knowledge_id = ?", tenantID, knowledgeID).First(&asset).Error; err != nil {
@@ -176,6 +193,43 @@ func (r *VideoRepository) GetVideoStatus(ctx context.Context, tenantID uint64, k
 	return asset, run, nil
 }
 
+// GetPublishedAnalysis returns the published run's deep analysis together with
+// the segments and first keyframes the shots map onto. Only the published run
+// is read: a run that is still processing, or that failed, never shows up here.
+// Segments are stored in shot order, so shot i is segments[i-1].
+func (r *VideoRepository) GetPublishedAnalysis(ctx context.Context, tenantID uint64, knowledgeID string) (
+	*types.VideoAsset, *types.VideoRun, []types.VideoSegment, map[string]string, error) {
+	asset, err := r.GetAsset(ctx, tenantID, knowledgeID)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	if asset.ActiveRunID == "" {
+		return nil, nil, nil, nil, gorm.ErrRecordNotFound
+	}
+	var run types.VideoRun
+	if err := r.db.WithContext(ctx).Where("tenant_id = ? AND knowledge_id = ? AND id = ?",
+		tenantID, knowledgeID, asset.ActiveRunID).First(&run).Error; err != nil {
+		return nil, nil, nil, nil, err
+	}
+	var segments []types.VideoSegment
+	if err := r.db.WithContext(ctx).Where("tenant_id = ? AND knowledge_id = ? AND run_id = ?", tenantID, knowledgeID, run.ID).
+		Order("start_ms, id").Find(&segments).Error; err != nil {
+		return nil, nil, nil, nil, err
+	}
+	var frames []types.VideoKeyframe
+	if err := r.db.WithContext(ctx).Where("tenant_id = ? AND knowledge_id = ? AND run_id = ?", tenantID, knowledgeID, run.ID).
+		Order("frame_ms, id").Find(&frames).Error; err != nil {
+		return nil, nil, nil, nil, err
+	}
+	firstFrame := make(map[string]string, len(segments))
+	for _, f := range frames {
+		if _, ok := firstFrame[f.SegmentID]; !ok {
+			firstFrame[f.SegmentID] = f.ID
+		}
+	}
+	return asset, &run, segments, firstFrame, nil
+}
+
 func (r *VideoRepository) GetVideoPage(ctx context.Context, tenantID uint64, knowledgeID string,
 	offset, limit int, segmentID string, nextOffset *int) (*types.VideoAsset, *types.VideoRun, []types.VideoSegment, []types.VideoEvidence, []types.VideoKeyframe, error) {
 	asset, _, err := r.GetVideoStatus(ctx, tenantID, knowledgeID)
@@ -237,4 +291,56 @@ func (r *VideoRepository) GetVideoPage(ctx context.Context, tenantID uint64, kno
 		}
 	}
 	return asset, run, segments, evidences, keyframes, nil
+}
+
+// AttachVideoFrames fills FrameID and FramePath on the video references of a
+// search result page, using each segment's first frame in the published run.
+// It takes the references rather than rows so the two search paths (chunk
+// search and graph search) share one lookup. A reference whose segment has no
+// frame keeps the fields empty: a missing picture is not an error for search.
+func AttachVideoFrames(ctx context.Context, db *gorm.DB, refs []*types.MediaReference) error {
+	if db == nil || len(refs) == 0 {
+		return nil
+	}
+	segmentIDs := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		if ref != nil && ref.SegmentID != "" {
+			segmentIDs = append(segmentIDs, ref.SegmentID)
+		}
+	}
+	if len(segmentIDs) == 0 {
+		return nil
+	}
+	type frameRow struct {
+		SegmentID   string
+		FrameID     string
+		KnowledgeID string
+	}
+	var rows []frameRow
+	// The join to the active run keeps an old hit from pointing at a frame of a
+	// run that has since been replaced; ordering makes "first" deterministic.
+	err := db.WithContext(ctx).Table("video_keyframes AS frame").
+		Select("frame.segment_id AS segment_id, frame.id AS frame_id, frame.knowledge_id AS knowledge_id").
+		Joins("JOIN video_assets AS asset ON asset.knowledge_id = frame.knowledge_id AND asset.tenant_id = frame.tenant_id AND asset.active_run_id = frame.run_id").
+		Where("frame.segment_id IN ?", segmentIDs).
+		Order("frame.segment_id, frame.frame_ms, frame.id").Scan(&rows).Error
+	if err != nil {
+		return err
+	}
+	first := make(map[string]frameRow, len(rows))
+	for _, row := range rows {
+		if _, ok := first[row.SegmentID]; !ok {
+			first[row.SegmentID] = row
+		}
+	}
+	for _, ref := range refs {
+		if ref == nil {
+			continue
+		}
+		if row, ok := first[ref.SegmentID]; ok {
+			ref.FrameID = row.FrameID
+			ref.FramePath = types.VideoFramePath(row.KnowledgeID, row.FrameID)
+		}
+	}
+	return nil
 }

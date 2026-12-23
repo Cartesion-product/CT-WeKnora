@@ -1,6 +1,7 @@
-import { del, get, post, put } from '@/utils/request'
+import { del, get, getDown, post, put } from '@/utils/request'
 import { getApiBaseUrl } from '@/utils/api-base'
 import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess'
+import type { VideoAnalysis } from '@/types/videoAnalysis'
 
 export interface VideoUploadSession {
   upload_id: string
@@ -39,7 +40,7 @@ export interface VideoKeyframe {
 
 export interface VideoDetail {
   asset: { status?: string; duration_ms?: number; failure_code?: string; active_run_id?: string; current_run_id?: string } | null
-  run: { id?: string; status?: string; stage?: string; failure_code?: string; completed_windows?: number; total_windows?: number } | null
+  run: { id?: string; status?: string; stage?: string; failure_code?: string; completed_windows?: number; total_windows?: number; parse_mode?: string } | null
   segments: VideoSegment[]
   evidences: VideoEvidence[]
   keyframes: VideoKeyframe[]
@@ -51,7 +52,11 @@ export interface VideoListInfo {
   status: string
   stage?: string
   thumbnail_id?: string
+  // Mode of the published run. Absent or 'standard' means the existing detail view.
+  parse_mode?: string
 }
+
+export * from '@/types/videoAnalysis'
 
 export function formatVideoDuration(ms?: number): string {
   if (!ms || ms < 0) return ''
@@ -133,4 +138,28 @@ export async function getVideoPlaybackUrl(knowledgeId: string): Promise<{ url: s
 
 export function getVideoKeyframeUrl(knowledgeId: string, frameId: string, token: string): string {
   return `${getApiBaseUrl()}/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/video/keyframes/${encodeURIComponent(frameId)}?token=${encodeURIComponent(token)}`
+}
+
+/**
+ * Deep analysis of the published run. Resolves to null when the published run
+ * is a standard parse (the server answers 404), so callers can fall back to the
+ * standard detail without treating it as an error.
+ */
+export type VideoExportFormat = 'zip' | 'html' | 'md' | 'json'
+
+/** Downloads the published analysis with the session's own headers, so no credential goes into a link. */
+export function exportVideoAnalysis(knowledgeId: string, format: VideoExportFormat): Promise<Blob> {
+  return getDown(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/video/analysis/export?format=${format}`)
+}
+
+export async function getVideoAnalysis(knowledgeId: string, options: { offset?: number; limit?: number } = {}): Promise<VideoAnalysis | null> {
+  const query = new URLSearchParams({ limit: String(options.limit ?? 50) })
+  if (options.offset) query.set('offset', String(options.offset))
+  try {
+    const result = await get<Envelope<VideoAnalysis>>(`/api/v1/knowledge/${encodeURIComponent(knowledgeId)}/video/analysis?${query}`)
+    return result.data
+  } catch (cause: any) {
+    if (cause?.status === 404 || cause?.response?.status === 404) return null
+    throw cause
+  }
 }

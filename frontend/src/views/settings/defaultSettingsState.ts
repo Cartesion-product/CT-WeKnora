@@ -40,6 +40,19 @@ export function effectiveModelDefault<M extends DefaultModelLike>(
   return { model: null, source: 'none', stale }
 }
 
+// The deep analysis slot has no workspace-wide fallback: left empty, each
+// knowledge base uses its own vision model. So only an explicit, usable choice
+// counts, and a stale one is flagged rather than replaced by some other model.
+export function effectiveDeepVisionDefault<M extends DefaultModelLike>(
+  models: M[],
+  configuredId: string,
+): EffectiveDefault<M> {
+  const id = configuredId.trim()
+  const chosen = id ? models.find((m) => m.id === id && usable(m, 'VLLM')) : undefined
+  if (chosen) return { model: chosen, source: 'workspace', stale: false }
+  return { model: null, source: 'none', stale: id !== '' }
+}
+
 export function effectiveUtilityDefault<M extends DefaultModelLike>(
   models: M[],
   utilityId: string,

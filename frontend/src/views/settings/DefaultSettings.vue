@@ -25,9 +25,26 @@
         <div class="setting-info">
           <label>{{ t(`defaultSettings.slots.${slot.key}.label`) }}</label>
           <p class="desc">{{ t(`defaultSettings.slots.${slot.key}.description`) }}</p>
-          <p v-if="settingsLoaded" class="desc hint" :class="{ warn: effective[slot.field].stale || effective[slot.field].source === 'none' }">
+          <p v-if="settingsLoaded" class="desc hint" :class="{ warn: effective[slot.field].stale || (slot.field !== DEEP_FIELD && effective[slot.field].source === 'none') }">
             {{ effectiveHint(slot, effective[slot.field]) }}
           </p>
+          <div v-if="slot.field === DEEP_FIELD" class="deep-check">
+            <t-button size="small" variant="outline" :loading="deepChecking"
+              :disabled="!canEdit || !settingsLoaded || !settings.deep_vision_model_id || saving"
+              @click="runDeepCheck">
+              {{ t('defaultSettings.deepCheck.button') }}
+            </t-button>
+            <span v-if="!settings.deep_vision_model_id" class="desc hint">{{ t('defaultSettings.deepCheck.needsModel') }}</span>
+            <ul v-if="deepCheckResult" class="deep-check-list" role="status">
+              <li v-for="c in deepCheckResult.checks" :key="c.key" :class="`is-${c.status}`">
+                <strong>{{ t(`defaultSettings.deepCheck.checks.${c.key}`) }}</strong>
+                <span>{{ t(`defaultSettings.deepCheck.status.${c.status}`) }}</span>
+                <span v-if="c.detail" class="deep-check-detail">{{ deepDetail(c.detail) }}</span>
+              </li>
+              <li class="deep-check-note">{{ t('defaultSettings.deepCheck.scope') }}</li>
+            </ul>
+            <p v-if="deepCheckError" class="desc hint warn" role="alert">{{ deepCheckError }}</p>
+          </div>
         </div>
         <div class="setting-control model-control">
           <ModelSelector
@@ -72,14 +89,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { MessagePlugin } from 'tdesign-vue-next'
 import { useI18n } from 'vue-i18n'
 import ModelSelector from '@/components/ModelSelector.vue'
 import type { ModelConfig } from '@/api/model'
 import {
+  checkDeepVisionModel,
   getTenantDefaultSettings,
   updateTenantDefaultSettings,
+  type DeepVisionCheckResult,
   type DefaultSettings,
 } from '@/api/default-settings'
 import { patchWebSearchProvider } from '@/api/web-search-provider'
@@ -88,6 +107,7 @@ import { useUIStore } from '@/stores/ui'
 import { useChatResourcesStore } from '@/stores/chatResources'
 import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
 import {
+  effectiveDeepVisionDefault,
   effectiveModelDefault,
   effectiveUtilityDefault,
   type DefaultModelType,
@@ -109,7 +129,13 @@ const modelSlots: ModelSlot[] = [
   { field: 'rerank_model_id', key: 'rerank', type: 'Rerank' },
   { field: 'vlm_model_id', key: 'vlm', type: 'VLLM' },
   { field: 'asr_model_id', key: 'asr', type: 'ASR' },
+  { field: 'deep_vision_model_id', key: 'deepVision', type: 'VLLM' },
 ]
+
+// Shares the VLLM type with the vision slot but has a different fallback: an
+// empty value means each knowledge base's own vision model, not a workspace or
+// system default, so the generic "effective default" text would mislead.
+const DEEP_FIELD: ModelField = 'deep_vision_model_id'
 
 const { t } = useI18n()
 const authStore = useAuthStore()
@@ -129,6 +155,7 @@ const settings = reactive<DefaultSettings>({
   rerank_model_id: '',
   vlm_model_id: '',
   asr_model_id: '',
+  deep_vision_model_id: '',
 })
 
 const models = computed<ModelConfig[]>(() => chatResources.allModels.filter((m) => m.status === 'active'))
@@ -138,7 +165,9 @@ const effective = computed(() => {
   for (const slot of modelSlots) {
     out[slot.field] = slot.field === 'utility_model_id'
       ? effectiveUtilityDefault(models.value, settings.utility_model_id, settings.chat_model_id)
-      : effectiveModelDefault(models.value, slot.type, settings[slot.field])
+      : slot.field === DEEP_FIELD
+        ? effectiveDeepVisionDefault(models.value, settings[DEEP_FIELD])
+        : effectiveModelDefault(models.value, slot.type, settings[slot.field])
   }
   return out
 })
@@ -147,6 +176,13 @@ const modelName = (model: ModelConfig | null) => model?.display_name?.trim() || 
 
 const effectiveHint = (slot: ModelSlot, state: EffectiveDefault<ModelConfig>) => {
   const name = modelName(state.model)
+  if (slot.field === DEEP_FIELD) {
+    return state.stale
+      ? t('defaultSettings.hints.deepStale')
+      : state.source === 'workspace'
+        ? t('defaultSettings.hints.workspace')
+        : t('defaultSettings.hints.deepFollowsKnowledgeBase')
+  }
   if (state.stale) {
     return state.model
       ? t('defaultSettings.hints.staleFallback', { name })
@@ -169,7 +205,43 @@ const effectiveHint = (slot: ModelSlot, state: EffectiveDefault<ModelConfig>) =>
 const slotPlaceholder = (slot: ModelSlot) =>
   slot.field === 'utility_model_id'
     ? t('defaultSettings.followChatPlaceholder')
-    : t('defaultSettings.unsetPlaceholder')
+    : slot.field === DEEP_FIELD
+      ? t('defaultSettings.deepCheck.placeholder')
+      : t('defaultSettings.unsetPlaceholder')
+
+// One check, one model: a result for a model that is no longer selected must not
+// stay on screen, or it would read as the verdict for the new choice.
+const deepChecking = ref(false)
+const deepCheckResult = ref<DeepVisionCheckResult | null>(null)
+const deepCheckError = ref('')
+watch(() => settings[DEEP_FIELD], () => {
+  deepCheckResult.value = null
+  deepCheckError.value = ''
+})
+
+const DEEP_DETAIL_CODES = ['no_endpoint', 'unreachable', 'bad_endpoint', 'empty_answer', 'no_switch', 'still_thinking'] as const
+const deepDetail = (detail: string) =>
+  (DEEP_DETAIL_CODES as readonly string[]).includes(detail) ? t(`defaultSettings.deepCheck.detail.${detail}`) : detail
+
+const runDeepCheck = async () => {
+  const id = settings[DEEP_FIELD]
+  if (!canEdit.value || !id || deepChecking.value) return
+  deepChecking.value = true
+  deepCheckResult.value = null
+  deepCheckError.value = ''
+  try {
+    const response = await checkDeepVisionModel(id)
+    // The selection may have changed while the request ran.
+    if (settings[DEEP_FIELD] !== id) return
+    deepCheckResult.value = response.data
+  } catch (error: any) {
+    if (settings[DEEP_FIELD] === id) {
+      deepCheckError.value = t('defaultSettings.deepCheck.failed', { message: error?.message || '' })
+    }
+  } finally {
+    deepChecking.value = false
+  }
+}
 
 const loadSettings = async () => {
   settingsLoaded.value = false
@@ -325,6 +397,41 @@ onMounted(() => {
 .settings-group {
   display: flex;
   flex-direction: column;
+}
+
+.deep-check {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.deep-check-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--app-text-sm);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 2px 0;
+    color: var(--td-text-color-secondary);
+  }
+  .is-ok span:nth-of-type(1) { color: var(--td-success-color); }
+  .is-warn span:nth-of-type(1) { color: var(--td-warning-color); }
+  .is-fail span:nth-of-type(1) { color: var(--td-error-color); }
+}
+
+.deep-check-detail {
+  color: var(--td-text-color-placeholder);
+  overflow-wrap: anywhere;
+}
+
+.deep-check-note {
+  color: var(--td-text-color-placeholder);
 }
 
 .setting-row {

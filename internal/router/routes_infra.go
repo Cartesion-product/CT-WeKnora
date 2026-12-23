@@ -32,6 +32,8 @@ func RegisterModelRoutes(
 		models.GET("", g.Viewer(), handler.ListModels)
 		// 调试已保存模型会发起真实上游调用并产生费用 — Admin+
 		models.POST("/:id/debug", g.Admin(), handler.DebugModel)
+		// 深度解析就绪检查：发送一次两图、关闭思考的真实请求 — Admin+
+		models.POST("/:id/deep-vision-check", g.Admin(), handler.CheckDeepVisionModel)
 		// 复制模型配置（含已存凭证）— Admin+
 		models.POST("/:id/copy", g.Admin(), handler.CopyModel)
 		// 获取单个模型 — Viewer+

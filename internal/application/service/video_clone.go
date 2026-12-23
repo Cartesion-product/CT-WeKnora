@@ -25,6 +25,11 @@ func (s *knowledgeService) cloneVideoData(ctx context.Context, src, dst *types.K
 	if source.ActiveRunID == "" || source.Status == "queued" || source.Status == "processing" {
 		return nil, fmt.Errorf("source video has no stable published run")
 	}
+	var sourceRun types.VideoRun
+	if err := s.db.WithContext(ctx).Where("id = ? AND tenant_id = ?", source.ActiveRunID, src.TenantID).
+		First(&sourceRun).Error; err != nil {
+		return nil, err
+	}
 	var segments []types.VideoSegment
 	var evidences []types.VideoEvidence
 	var frames []types.VideoKeyframe
@@ -89,7 +94,9 @@ func (s *knowledgeService) cloneVideoData(ctx context.Context, src, dst *types.K
 	source.CreatedAt, source.UpdatedAt = now, now
 	run := types.VideoRun{ID: runID, TenantID: dst.TenantID, KnowledgeID: dst.ID,
 		ProcessorVersion: videoProcessorVersion, Status: "completed", Stage: "completed",
-		CreatedAt: now, PublishedAt: &now}
+		// Copy carries the source's resolved mode as-is — the target
+		// knowledge base's own default does not retroactively reparse it.
+		ParseMode: sourceRun.ParseMode, CreatedAt: now, PublishedAt: &now}
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(&source).Error; err != nil {
 			return err

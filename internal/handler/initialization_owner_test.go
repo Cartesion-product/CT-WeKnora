@@ -187,3 +187,46 @@ func TestUpdateKBConfigFromAnotherWorkspace(t *testing.T) {
 		})
 	}
 }
+
+// A VLM/ASR model that does not resolve used to be dropped with a warning, which
+// reset the setting and still answered 200: the editor reported success while
+// the saved config was unchanged.
+func TestUpdateKBConfigRejectsUnknownVLMAndASRModel(t *testing.T) {
+	cases := []struct{ name, body string }{
+		{"vlm", `{"llmModelId":"m-llm","multimodal":{"enabled":true},"vlm_config":{"enabled":true,"model_id":"stale"}}`},
+		{"asr", `{"llmModelId":"m-llm","asr_config":{"enabled":true,"model_id":"stale"}}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			kb := &types.KnowledgeBase{ID: "kb-1", TenantID: 42}
+			repo := &stubInitializationKBRepo{}
+			models := &stubTenantStampModelService{getModelByID: func(_ context.Context, id string) (*types.Model, error) {
+				if id == "m-llm" {
+					return &types.Model{ID: id, TenantID: 42}, nil
+				}
+				return nil, nil
+			}}
+			h := &InitializationHandler{
+				kbService:    &stubInitializationKBService{kb: kb},
+				kbRepository: repo,
+				modelService: models,
+			}
+
+			gin.SetMode(gin.TestMode)
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Params = gin.Params{{Key: "kbId", Value: "kb-1"}}
+			req := httptest.NewRequest(http.MethodPut, "/", strings.NewReader(tc.body))
+			req.Header.Set("Content-Type", "application/json")
+			caller := types.Caller{TenantID: 42, UserID: "u", Role: types.TenantRoleAdmin}
+			c.Request = req.WithContext(types.WithCaller(req.Context(), caller))
+
+			h.UpdateKBConfig(c)
+
+			require.Len(t, c.Errors, 1)
+			var appErr *apperrors.AppError
+			require.True(t, stderrors.As(c.Errors[0].Err, &appErr))
+			require.Equal(t, http.StatusBadRequest, appErr.HTTPCode)
+			require.Nil(t, repo.updated, "KB must not be written")
+		})
+	}
+}

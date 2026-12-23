@@ -13,6 +13,58 @@ export default {
     seek: 'この時刻に移動', frame: 'フレーム',
     sourceUpdated: 'この引用は旧バージョンの動画です。自動移動を停止しました。現在の区間を確認してください。',
     modality: { asr: '音声', ocr: '画面の文字', vlm: '映像の説明' },
+    mode: {
+      groupLabel: '動画の解析方式', defaultGroupLabel: 'このライブラリの既定の動画解析方式',
+      libraryDefault: 'ライブラリの既定', unavailable: '利用不可', selected: '選択中',
+      bestFor: '向いている用途', youGet: '得られるもの', cost: 'コスト',
+      openSettings: '設定を開く', chooseStandard: '詳細解析が選択されていますが、現在は利用できません。標準解析に切り替えて続行してください。',
+      defaultNote: '今後アップロードまたは再解析する動画にのみ適用されます。公開済みの動画は再解析されません。アップロード時に動画ごとに別の方式を選ぶこともできます。',
+      standard: { title: '標準解析 · フレーム抽出 + OCR', summary: '一定間隔でフレームを抽出して画面内の文字を認識し、設定に応じて映像の説明と音声文字起こしを追加します。処理は高速です。', bestFor: '日常的な取り込み：研修の録画、会議、長尺動画、一括アップロードなど、内容を検索して元動画の位置に飛びたい場合。', youGet: '検索可能なテキスト、タイムスタンプ、元動画の再生。', cost: '高速で、一括処理に向いています。' },
+      deep: { title: '詳細解析 · 分解と再現', summary: 'カットのテンポと画面構成を分解し、ショットごとに根拠を示します。計測した内容と、視覚モデルがフレームから読み取った内容を区別して表示します。時間がかかり、利用可能な視覚モデルが必要です。', bestFor: '重要な動画：製品デモ、操作チュートリアル、短い宣伝動画や参考映像など、手順の詳細や編集手法を把握したい場合。', youGet: 'テンポの概要、ショットのタイムライン、ショットごとの5項目（被写体・動作・場面・構図・カメラワーク）、要確認の一覧。', cost: '時間がかかります（動画の長さの約1〜2倍）。別途モデル呼び出しが発生します。', badge: '詳細', costBatch: 'このバッチの {count} 本は詳細解析で処理され、標準解析よりかなり時間がかかります。', dialogDescription: '詳細解析は動画をショットに分割し、ショットごとに根拠を集めます。完了後、動画の詳細でテンポとショットを確認できます。' },
+      reason: { switch_off: '管理者が動画の詳細解析をまだ有効にしていません。', too_long: '動画が詳細解析の長さの上限を超えています。トリミングするか標準解析を選んでください。', no_model: '利用可能な詳細解析用の視覚モデルがありません。' },
+      batchReparse: { title: '一括で再解析', subtitle: '選択内容に動画が {count} 本含まれています。解析方法を選んでください。', groupLabel: 'このバッチの動画解析方法', otherNote: '動画以外のドキュメント {count} 件は、この選択の影響を受けません。', tooLongNote: '詳細解析には長さの上限があります。超過した動画はスキップされ、送信後に通知されます。残りは通常どおり処理されます。', confirm: '{count} 件を再解析', deepCost: '動画 {count} 本、合計 {duration}、所要時間の目安は {min}〜{max} 分（モデル呼び出しを別途使用）。', skippedTooLong: '{count} 本の動画が詳細解析の長さ上限を超えたため再解析されませんでした：{names}。標準解析を選ぶか、動画を短くして再実行してください。' },
+    },
+    remake: {
+      modeLabel: '再現の方法', mode: { faithful: 'そのまま再現', inspired: '構成を参考にする' },
+      modeHint: { faithful: '自分の素材や許諾済みの素材向け：ショットごとに作り直します。', inspired: '他の動画を参考にする場合：テンポと構成だけを借り、映像は真似しません。' },
+      steps: 'ショットごとの手順', progress: '{done} / {total} 完了', localOnly: 'チェックはこのページ内だけに保持され、再読み込みで消えます。', noDescription: 'このショットには文章の説明がありません',
+      keep: '参考にできる構成', noAdvice: 'ここには動画自体のテンポ・冒頭・スタイルだけを載せています。何を残し何を変えるかはご自身で判断してください。', assets: '制作方法', prompts: 'ショットごとのプロンプト', noPrompts: '使える映像の説明があるショットがないため、プロンプトは作成されませんでした。',
+      copy: 'コピー', copyAll: 'すべてコピー', copied: 'コピーしました', copyFailed: 'コピーに失敗しました',
+    },
+    export: {
+      download: 'ダウンロード', failed: 'エクスポートに失敗しました：{message}', noSubtitles: '詳細解析はまだ字幕を生成しないため、SRT ファイルはありません。',
+      schema: 'データ形式', processor: '処理バージョン', model: '解析モデル', engine: 'エンジンバージョン',
+      format: {
+        zip: { title: '完全パッケージ', desc: 'レポート、Web レポート、構造化データ、各ショットのキーフレーム' },
+        html: { title: 'Web レポート', desc: 'そのまま開いたり転送したりできる単一の HTML ファイル' },
+        md: { title: 'Markdown レポート', desc: '文書やメモに貼り付けやすいテキスト' },
+        json: { title: '構造化データ', desc: 'プログラムが読める完全な解析結果' },
+      },
+    },
+    analysis: {
+      tabs: '詳細解析の内容', tab: { overview: '概要', shots: 'ショット', remake: '再現', export: 'エクスポート' },
+      summary: '全体の要約', hook: '冒頭', style: 'スタイル', basedOn: '根拠のショット', noOverview: '今回は全体の要約が作成されませんでした。「要確認」を参照するか、再解析してください。',
+      pacing: 'テンポ', shotCount: 'ショット数', avgShot: '平均の長さ', cutsPerMinute: '1分あたりのカット数', pacingClass: 'テンポの種類',
+      pacingClasses: { calm: 'ゆったり', steady: '安定', dynamic: 'ダイナミック', fast: '速いカット', variable: '緩急あり' },
+      segmentBar: 'ショットのタイムライン（クリックで移動）', shotBarLabel: 'ショット {index}、{start} から {end}', cutDensity: '{seconds} 秒ごとのカット密度',
+      pending: '要確認', pendingCount: '要確認 {count} 件', nothingPending: '確認が必要な項目はありません。', viewPendingShots: '要確認のショットだけ表示',
+      toConfirm: '要確認', shotN: 'ショット {index}', wholeVideo: '動画全体',
+      runInfo: 'バージョン {version} · モデル {model} · モデル呼び出し {calls} 回 · {seconds} 秒', budgetExhausted: 'モデル呼び出しの予算を使い切りました。一部の内容が欠けている可能性があります。', loadFailed: '詳細解析の結果を読み込めませんでした',
+      all: 'すべて', filterProduction: '制作方式', onlyPending: '要確認のみ', followPlayback: '再生に追従',
+      noShots: '条件に合うショットがありません。', expand: '詳細を表示', collapse: '閉じる', fiveDimensions: '5項目の記述',
+      notApplicable: '該当なし', unavailable: '読み取れませんでした',
+      dimension: { subject: '被写体', action: '動作', scene: '場面', composition: '構図', camera: 'カメラワーク' },
+      provenance: { measured: '計測', seen: '画像から', summary: '要約' },
+      provenanceHint: { measured: 'プログラムが画面を直接計測した値です', seen: '視覚モデルがキーフレームから読み取った内容で、誤りを含む場合があります', summary: '上記の内容をもとにまとめたものです' },
+      production: { live_action: '実写', ai_video: 'AI 生成動画', avatar: 'AI アバター', cg_3d: '3D レンダリング', code_render: 'コード／テンプレート描画', screen_capture: '画面録画／スクリーンショット', still_motion: '静止画＋ズーム・パン', static_hold: '静止（固定表示）', anim_2d: '2D アニメーション', stop_motion: 'ストップモーション', film_footage: '映画・ドラマの映像' },
+      productionHint: { live_action: 'カメラやスマートフォンで撮影した実際の映像です。', ai_video: 'テキストや画像から動画を生成するモデルが作った映像で、撮影したものではありません。', avatar: 'AI が動かす仮想の人物が話している映像です。', cg_3d: 'Blender、C4D、Unreal などで描画した 3D 映像です。', code_render: 'コードやテンプレートで作った文字、グラフ、UI、スライド風カード、モーショングラフィックスです。', screen_capture: 'パソコンやスマートフォンの画面の録画、または Web ページやアプリのスクリーンショットです。', still_motion: '1 枚の静止画にズーム・パン・チルトを付けた映像です（ケン・バーンズ効果）。', static_hold: '画像やカードが動かずに表示されている状態です。', anim_2d: '手描きのコマ、Live2D、After Effects のキャラクターアニメなどの 2D アニメです。', stop_motion: '実物、粘土、紙人形を 1 コマずつ撮影して作ったアニメです。', film_footage: '映画、ドラマ、ショートドラマから切り出した映像で、解説動画やまとめ動画に多く見られます。' },
+      productionNote: '制作方式は、まずプログラムが画素の統計から推定し、次に視覚モデルがフレームを見て確認します。ストップモーション、2D アニメ、映画・ドラマの映像は画素では判定できず、モデルだけが判断するため、誤りが多くなります。',
+      transition: { cut: 'ハードカット', jump: 'ジャンプカット', flash: 'フラッシュ', fade: 'フェード', dissolve: 'ディゾルブ', wipe: 'ワイプ', slide: 'スライド', zoom: 'ズーム切替', whip: 'ホイップパン', spin: '回転', blur: 'ぼかし切替', glitch: 'グリッチ', shake: 'シェイク', effect: 'エフェクト切替' },
+      camera: { static: '固定カメラ', static_with_subject_motion: '固定カメラ（被写体は動く）', planar_zoom_pan: '平面的なズーム・パン', handheld_like: '手持ち風', smooth_move: 'なめらかなカメラ移動' },
+      legendTitle: '制作方式の説明', legendToggle: 'これらの名称の意味は？',
+      pendingHint: '「要確認」は、システム自身が付けた疑問点です。あるショットでモデルが読み取れなかった項目、または作成されなかった全体の要約が対象です。ここに確認ボタンはなく、状態も保存されません。時刻をクリックするとその位置に移動できるので、元の動画と見比べてください。判断したあとにここへ戻る必要はありません。内容を補うには、動画を再解析してください。', pendingAction: '対処方法',
+      checklistHint: 'リメイク時の自己チェック用リストです。ショットを撮影または制作し終えたらチェックして、進み具合を確認できます。チェックはこのページ上だけに残り、保存されず、更新または閉じると消えます。解析結果には影響せず、他の人にも共有されません。',
+    },
   },
   documentProgress: {
     "queueView": "キュータスク",
@@ -2926,6 +2978,11 @@ export default {
         description: '音声・動画の文字起こしの既定の選択です。',
         none: '利用可能な音声認識モデルがないため、文字起こしは使えません。',
       },
+      deepVision: {
+        label: '詳細解析用の視覚モデル',
+        description: '動画の詳細解析でショットごとに画像を見るときに呼び出す視覚モデルです。1回のリクエストで複数の画像を受け取れ、思考をオフにできる必要があります。',
+        none: '未設定の場合、詳細解析は各ナレッジベース自身の視覚モデルを使います。マルチモーダルがオフのナレッジベースでは実行できません。',
+      },
     },
     hints: {
       workspace: 'ワークスペースの設定を使用中です。',
@@ -2934,6 +2991,15 @@ export default {
       followChat: '未設定。既定のチャットモデルに従います：{name}',
       staleFallback: '選択したモデルは削除されたか利用できません。現在の代替：{name}',
       staleNone: '選択したモデルは削除されたか利用できず、代替できるモデルもありません。',
+      deepFollowsKnowledgeBase: '未設定の場合、詳細解析は各ナレッジベース自身の視覚モデルを使います。マルチモーダルがオフのナレッジベースでは実行できません。',
+      deepStale: '選択したモデルは削除されたか利用できません。選び直してください。それまでは各ナレッジベースの視覚モデルを使います。',
+    },
+    deepCheck: {
+      placeholder: '未設定（各ナレッジベースの視覚モデルを使用）', button: 'このモデルを確認', needsModel: '先にモデルを選択してください。確認では実際にモデルを1回呼び出すため、料金が発生します。',
+      scope: '確認するのはモデルのみです。メディア処理コンテナに rea-video が入っているかは、デプロイ受け入れ時に確認します。', failed: '確認に失敗しました：{message}',
+      checks: { usable: 'モデルが応答する', multi_image: '複数画像を一度に渡せる', thinking_off: '思考をオフにできる' },
+      status: { ok: '合格', warn: '注意', fail: '不合格' },
+      detail: { no_endpoint: 'モデルにエンドポイントまたはキーが設定されていません', unreachable: 'モデルのエンドポイントに接続できません', bad_endpoint: 'エンドポイントのアドレスが正しくありません', empty_answer: 'モデルが何も返しませんでした', no_switch: 'このモデルには思考をオフにするスイッチがないため、詳細解析が遅くなる可能性があります', still_thinking: '思考オフを送信しましたが、モデルが推論内容を返しているため、詳細解析が遅くなる可能性があります' },
     },
     webSearch: {
       label: '既定の検索エンジン',
@@ -5230,6 +5296,9 @@ export default {
         },
         model: {
           max_concurrency: 'モデルごとのデフォルトの並列実行上限'
+        },
+        video: {
+          deep_analysis_enabled: '動画の詳細解析を有効にする'
         }
       },
       keyDescriptions: {
@@ -5262,6 +5331,9 @@ export default {
         },
         model: {
           max_concurrency: '単一モデルへのバックグラウンド（取り込み・エンリッチメント）呼び出しのデフォルトの並列実行上限です。モデルIDごとに管理され、すべてのレプリカで共有されます。呼び出しのたびに参照され、再起動なしですぐに適用されます。0または負の値の場合はデフォルトの上限が無効になります（各モデルはモデル管理で設定した独自の上限に従います）。対象はバックグラウンドタスクのみで、対話型のチャットには影響しません。'
+        },
+        video: {
+          deep_analysis_enabled: '動画の詳細解析（テンポ、映像スタイルの分解、再現プラン）を利用可能にするかどうか。既定ではオフです。オフの間、詳細解析になるアップロードや再解析は拒否され、標準解析への変更を促します。自動的に標準へ切り替わることはありません。変更は再起動なしで即時に反映されます。'
         }
       },
       enumLabels: {

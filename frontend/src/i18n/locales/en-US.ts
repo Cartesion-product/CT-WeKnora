@@ -13,6 +13,58 @@ export default {
     seek: 'Jump to this time', frame: 'Frame',
     sourceUpdated: 'This citation refers to an earlier video version. Automatic seeking is disabled; verify the current segment.',
     modality: { asr: 'Speech', ocr: 'On-screen text', vlm: 'Visual description' },
+    mode: {
+      groupLabel: 'Video parse mode', defaultGroupLabel: 'Default video parse mode for this library',
+      libraryDefault: 'Library default', unavailable: 'Unavailable', selected: 'Selected',
+      bestFor: 'Best for', youGet: 'You get', cost: 'Cost',
+      openSettings: 'Open settings', chooseStandard: 'Deep parsing is selected but unavailable. Choose Standard to continue.',
+      defaultNote: 'Applies to videos uploaded or reparsed from now on. Videos already published are not reparsed. You can still pick the other mode for a single video when uploading.',
+      standard: { title: 'Standard · frame sampling + OCR', summary: 'Samples frames on a timer, reads on-screen text, and optionally adds visual descriptions and speech transcription. Fast.', bestFor: 'Everyday intake: training recordings, meetings, long videos or bulk uploads where you mainly want to search the content and jump to the source.', youGet: 'Searchable text, timestamps and playback of the original.', cost: 'Fast; suited to bulk uploads.' },
+      deep: { title: 'Deep · breakdown and remake', summary: 'Breaks down shot rhythm and visual composition with per-shot evidence, and marks what was measured versus what the vision model read from frames. Slower, and needs a working vision model.', bestFor: 'Key videos: product demos, tutorials, short promos or reference films where you need step detail or want to learn the editing.', youGet: 'Pacing overview, shot timeline, five-dimension notes per shot (subject, action, scene, composition, camera), and a list of items to confirm.', cost: 'Slower: roughly 1 to 2 times the video length, plus model calls.', badge: 'Deep', costBatch: '{count} video(s) in this batch will be parsed in deep mode, which takes noticeably longer than standard.', dialogDescription: 'Deep parsing splits the video into shots and gathers evidence per shot. View the pacing and shots in the video detail when it finishes.' },
+      reason: { switch_off: 'An administrator has not enabled deep video parsing.', too_long: 'This video is longer than the deep parsing limit. Trim it or choose Standard.', no_model: 'No deep vision model is available yet.' },
+      batchReparse: { title: 'Reparse in batch', subtitle: 'The selection includes {count} video(s). Choose how to parse them.', groupLabel: 'Video parse mode for this batch', otherNote: '{count} other non-video document(s) are not affected by this choice.', tooLongNote: 'Deep parsing has a length limit. Videos over it are skipped and listed after you submit; the rest run as usual.', confirm: 'Reparse {count} item(s)', deepCost: '{count} video(s), {duration} in total, about {min} to {max} minutes plus model calls.', skippedTooLong: '{count} video(s) are over the deep-parse length limit and were not reparsed: {names}. Choose standard parsing, or trim them and retry.' },
+    },
+    remake: {
+      modeLabel: 'Remake approach', mode: { faithful: 'Faithful remake', inspired: 'Borrow the structure' },
+      modeHint: { faithful: 'For footage you own or are cleared to use: redo it shot by shot.', inspired: 'For reference videos: borrow the rhythm and structure, not the visuals.' },
+      steps: 'Shot-by-shot steps', progress: '{done} of {total} done', localOnly: 'Ticks stay on this page only and clear on refresh.', noDescription: 'This shot has no written description',
+      keep: 'Structure to borrow', noAdvice: 'This lists only the video’s own pacing, opening and style. What to keep and what to change is your call.', assets: 'Production methods', prompts: 'Per-shot prompts', noPrompts: 'No shot has a usable visual description, so no prompts were composed.',
+      copy: 'Copy', copyAll: 'Copy all', copied: 'Copied', copyFailed: 'Copy failed',
+    },
+    export: {
+      download: 'Download', failed: 'Export failed: {message}', noSubtitles: 'Deep analysis does not produce subtitles yet, so there is no SRT file.',
+      schema: 'Data format', processor: 'Processor version', model: 'Analysis model', engine: 'Engine version',
+      format: {
+        zip: { title: 'Full package', desc: 'Report, web report, structured data and a keyframe per shot' },
+        html: { title: 'Web report', desc: 'One HTML file you can open or forward' },
+        md: { title: 'Markdown report', desc: 'Plain text for pasting into documents or notes' },
+        json: { title: 'Structured data', desc: 'The complete analysis, for programs to read' },
+      },
+    },
+    analysis: {
+      tabs: 'Deep analysis sections', tab: { overview: 'Overview', shots: 'Shots', remake: 'Remake', export: 'Export' },
+      summary: 'Summary', hook: 'Opening', style: 'Style', basedOn: 'Based on shots', noOverview: 'No whole-video summary was produced this time. See "To confirm", or reparse.',
+      pacing: 'Pacing', shotCount: 'Shots', avgShot: 'Avg length', cutsPerMinute: 'Cuts per minute', pacingClass: 'Tempo',
+      pacingClasses: { calm: 'Calm', steady: 'Steady', dynamic: 'Dynamic', fast: 'Fast cuts', variable: 'Variable' },
+      segmentBar: 'Shot timeline, click to jump', shotBarLabel: 'Shot {index}, {start} to {end}', cutDensity: 'Cut density per {seconds} s',
+      pending: 'To confirm', pendingCount: '{count} to confirm', nothingPending: 'Nothing needs confirming.', viewPendingShots: 'Show only shots to confirm',
+      toConfirm: 'To confirm', shotN: 'Shot {index}', wholeVideo: 'Whole video',
+      runInfo: 'Version {version} · model {model} · {calls} model calls · {seconds} s', budgetExhausted: 'The model call budget was used up; some content may be missing.', loadFailed: 'Could not load the deep analysis',
+      all: 'All', filterProduction: 'Production', onlyPending: 'Only to confirm', followPlayback: 'Follow playback',
+      noShots: 'No shots match.', expand: 'Show details', collapse: 'Hide', fiveDimensions: 'Five dimensions',
+      notApplicable: 'Not applicable', unavailable: 'Could not be read',
+      dimension: { subject: 'Subject', action: 'Action', scene: 'Scene', composition: 'Composition', camera: 'Camera' },
+      provenance: { measured: 'Measured', seen: 'Seen', summary: 'Summary' },
+      provenanceHint: { measured: 'Measured directly from the picture by program', seen: 'Read from keyframes by the vision model; may be wrong', summary: 'Summarised from the items above' },
+      production: { live_action: 'Live action', ai_video: 'AI-generated video', avatar: 'AI avatar', cg_3d: '3D render', code_render: 'Code / template render', screen_capture: 'Screen recording', still_motion: 'Still image + pan/zoom', static_hold: 'Static hold', anim_2d: '2D animation', stop_motion: 'Stop motion', film_footage: 'Film / TV footage' },
+      productionHint: { live_action: 'Real footage shot with a camera or a phone.', ai_video: 'Footage produced by a text-to-video or image-to-video model, not filmed.', avatar: 'An AI-driven virtual presenter talking to camera.', cg_3d: 'A 3D picture rendered in software such as Blender, C4D or Unreal.', code_render: 'Text, charts, UI, slide-style cards and motion graphics made from code or templates.', screen_capture: 'A recording of a computer or phone screen, or a screenshot of a web page or app.', still_motion: 'One still image given a push, pull, pan or tilt (the Ken Burns effect).', static_hold: 'An image or card held still with no motion in the frame.', anim_2d: 'Two-dimensional animation: hand-drawn frames, Live2D, After Effects character animation.', stop_motion: 'Animation shot frame by frame from real objects, clay or paper puppets.', film_footage: 'Clips cut in from a film, TV series or short drama, common in commentary and mashups.' },
+      productionNote: 'The method is first estimated from pixel statistics, then confirmed by the vision model reading the frames. Stop motion, 2D animation and film footage cannot be judged from pixels, so only the model decides them and they are more often wrong.',
+      transition: { cut: 'Hard cut', jump: 'Jump cut', flash: 'Flash', fade: 'Fade', dissolve: 'Dissolve', wipe: 'Wipe', slide: 'Slide', zoom: 'Zoom transition', whip: 'Whip pan', spin: 'Spin', blur: 'Blur transition', glitch: 'Glitch', shake: 'Shake', effect: 'Effect transition' },
+      camera: { static: 'Locked-off', static_with_subject_motion: 'Locked-off, subject moves', planar_zoom_pan: 'Flat zoom / pan', handheld_like: 'Handheld feel', smooth_move: 'Smooth camera move' },
+      legendTitle: 'Production methods', legendToggle: 'What do these names mean?',
+      pendingHint: '"To confirm" lists doubts the system raised itself: a dimension the model could not read for a shot, or a whole-video summary that was not produced. There is no confirm button and no saved state here. Click the time to jump to that spot and compare with the video; once you have judged it there is nothing to come back to. To fill these in, reparse the video.', pendingAction: 'What to do',
+      checklistHint: 'A self-check list for the remake: tick a shot when you have shot or built it, to track progress. Ticks live only on this page, are not saved, and clear when you refresh or close it. They do not affect the analysis and are not shared with anyone.',
+    },
   },
   documentProgress: {
     "queueView": "Queue tasks",
@@ -2926,6 +2978,11 @@ export default {
         description: 'Default choice for audio and video transcription.',
         none: 'No speech recognition model is available, so transcription is unavailable.',
       },
+      deepVision: {
+        label: 'Deep analysis vision model',
+        description: 'The vision model video deep analysis calls for each shot. It must accept several images in one request and allow thinking to be switched off.',
+        none: 'Not set. Deep analysis uses each knowledge base’s own vision model, and cannot run for one that has multimodal off.',
+      },
     },
     hints: {
       workspace: 'Using the workspace setting.',
@@ -2934,6 +2991,15 @@ export default {
       followChat: 'Not set. Following the default chat model: {name}',
       staleFallback: 'The selected model was deleted or is unavailable. Currently falling back to: {name}',
       staleNone: 'The selected model was deleted or is unavailable, and there is nothing to fall back to.',
+      deepFollowsKnowledgeBase: 'Not set. Deep analysis uses each knowledge base’s own vision model, and cannot run for one that has multimodal off.',
+      deepStale: 'The selected model was deleted or is unavailable. Choose another; until then deep analysis falls back to each knowledge base’s own vision model.',
+    },
+    deepCheck: {
+      placeholder: 'Not set (use each knowledge base’s vision model)', button: 'Check this model', needsModel: 'Choose a model first. The check makes one real model call, which is billed.',
+      scope: 'This checks the model only. Whether the media container has rea-video installed is confirmed at deployment acceptance.', failed: 'Check failed: {message}',
+      checks: { usable: 'Model responds', multi_image: 'Several images in one request', thinking_off: 'Thinking can be switched off' },
+      status: { ok: 'Passed', warn: 'Note', fail: 'Failed' },
+      detail: { no_endpoint: 'The model has no endpoint or key configured', unreachable: 'Cannot reach the model endpoint', bad_endpoint: 'The endpoint address is not valid', empty_answer: 'The model returned nothing', no_switch: 'This model has no switch for thinking, so deep analysis may be slower', still_thinking: 'Thinking was switched off in the request but the model still returned its reasoning, so deep analysis may be slower' },
     },
     webSearch: {
       label: 'Default search engine',
@@ -5230,6 +5296,9 @@ export default {
         },
         model: {
           max_concurrency: 'Default per-model concurrency limit'
+        },
+        video: {
+          deep_analysis_enabled: 'Enable deep video parsing'
         }
       },
       keyDescriptions: {
@@ -5262,6 +5331,9 @@ export default {
         },
         model: {
           max_concurrency: 'Default cap on concurrent background (ingestion/enrichment) calls to a single model, keyed by model ID and shared across replicas. Read on every call and applied immediately with no restart. 0 or a negative value disables the default cap (each model still honours its own limit configured in model management). Affects background tasks only, not interactive chat.'
+        },
+        video: {
+          deep_analysis_enabled: 'Whether deep video parsing (pacing, visual style breakdown and remake plan) is available. Off by default. While off, uploads or reparses that resolve to deep mode are rejected with a prompt to choose Standard; they are never silently downgraded. Applies immediately, no restart.'
         }
       },
       enumLabels: {

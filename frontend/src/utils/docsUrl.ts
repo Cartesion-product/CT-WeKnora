@@ -20,5 +20,6 @@ export const DOC_PAGES = {
 export type DocPage = keyof typeof DOC_PAGES
 
 export function docsUrl(page: DocPage): string {
-  return DOCS_BASE_URL + DOC_PAGES[page]
+  const base = page === 'apiOverview' ? '/docs/' : DOCS_BASE_URL
+  return base + DOC_PAGES[page]
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"slices"
 
+	"github.com/Tencent/WeKnora/internal/application/repository"
 	"github.com/Tencent/WeKnora/internal/logger"
 	"github.com/Tencent/WeKnora/internal/searchutil"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -139,6 +140,13 @@ func (s *knowledgeBaseService) attachVideoMedia(ctx context.Context, results []*
 		byChunk[row.ChunkID] = &types.MediaReference{Type: "video", SegmentID: row.SegmentID,
 			EvidenceID: row.EvidenceID, Modality: row.Modality, ProcessingRunID: row.RunID,
 			StartMS: row.StartMS, EndMS: row.EndMS, FrameMS: row.FrameMS}
+	}
+	refs := make([]*types.MediaReference, 0, len(byChunk))
+	for _, ref := range byChunk {
+		refs = append(refs, ref)
+	}
+	if err := repository.AttachVideoFrames(ctx, s.db, refs); err != nil {
+		logger.Warnf(ctx, "video frame lookup failed: %v", err) // search still returns the segment
 	}
 	for _, result := range results {
 		if result != nil {

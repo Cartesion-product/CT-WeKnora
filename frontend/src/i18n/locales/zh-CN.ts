@@ -13,6 +13,58 @@ export default {
     seek: '跳转到此时间', frame: '关键帧',
     sourceUpdated: '该引用来自旧版本视频，已停止自动跳转；请核对当前片段。',
     modality: { asr: '语音', ocr: '画面文字', vlm: '画面描述' },
+    mode: {
+      groupLabel: '视频解析方式', defaultGroupLabel: '本库默认的视频解析方式',
+      libraryDefault: '本库默认', unavailable: '暂不可用', selected: '已选',
+      bestFor: '适合', youGet: '产出', cost: '成本',
+      openSettings: '前往设置', chooseStandard: '当前选择了深度解析但暂不可用。请改选标准解析后再继续。',
+      defaultNote: '只影响此后上传和重新解析的视频，已发布的视频不会自动重新解析。上传时仍可为单个视频改选另一种方式。',
+      standard: { title: '标准解析 · 抽帧 OCR', summary: '定时抽帧识别画面文字，按配置补充画面描述和语音转写。处理较快。', bestFor: '日常入库：培训录屏、会议录像、长视频或批量上传，主要想搜到内容并定位原片。', youGet: '可检索文本、时间戳与原视频回放。', cost: '较快，适合批量。' },
+      deep: { title: '深度解析 · 拆解与复刻', summary: '拆解镜头节奏与画面构成，逐镜给出证据，并标明哪些是测得、哪些是看图判断。处理时间更长，需要可用的视觉分析模型。', bestFor: '重点视频：产品演示、操作教程、短宣传片或参考片，需要看清步骤细节、学习剪辑手法。', youGet: '镜头节奏总览、分镜时间线、逐镜五维描述（主体、动作、场景、构图、运镜）、待确认清单。', cost: '较慢，约为视频时长的 1 到 2 倍，另有模型调用。', badge: '深度', costBatch: '本批 {count} 个视频将按深度解析，耗时明显长于标准解析。', dialogDescription: '深度解析会切分镜头并逐镜取证，完成后在视频详情里查看镜头节奏与分镜。' },
+      reason: { switch_off: '管理员尚未启用视频深度解析。', too_long: '视频超过深度解析的时长上限，请裁剪或改选标准解析。', no_model: '还没有可用的深度视觉模型。' },
+      batchReparse: { title: '批量重新解析', subtitle: '所选内容含 {count} 个视频，请选择它们的解析方式。', groupLabel: '批量重新解析的视频解析方式', otherNote: '另有 {count} 个非视频文档，不受此选择影响。', tooLongNote: '深度解析有时长上限，超出的视频会被跳过并在提交后告知，其余照常处理。', confirm: '重新解析 {count} 项', deepCost: '本批 {count} 个视频，共 {duration}，预计 {min} 到 {max} 分钟，另有模型调用。', skippedTooLong: '{count} 个视频超过深度解析的时长上限，未重新解析：{names}。可改选标准解析，或裁剪后重试。' },
+    },
+    remake: {
+      modeLabel: '复刻方式', mode: { faithful: '原样复刻', inspired: '结构借鉴' },
+      modeHint: { faithful: '适合自有或已获授权的素材：照着逐镜清单重做一遍。', inspired: '适合参考他人的片子：只借鉴节奏和结构，不照搬画面。' },
+      steps: '逐镜步骤', progress: '已完成 {done} / {total}', localOnly: '勾选只保存在当前页面，刷新后清空。', noDescription: '这个镜头没有文字描述',
+      keep: '可借鉴的结构', noAdvice: '这里只列出片子本身的节奏、开场和风格。保留什么、改变什么，需要你来判断。', assets: '制作方式', prompts: '逐镜提示词', noPrompts: '没有镜头带可用的画面描述，所以没有生成提示词。',
+      copy: '复制', copyAll: '复制全部', copied: '已复制', copyFailed: '复制失败',
+    },
+    export: {
+      download: '下载', failed: '导出失败：{message}', noSubtitles: '深度解析目前不生成字幕，所以没有 SRT 文件。',
+      schema: '数据格式', processor: '处理器版本', model: '分析模型', engine: '引擎版本',
+      format: {
+        zip: { title: '完整解析包', desc: '报告、网页版报告、结构化数据和每镜关键帧' },
+        html: { title: '网页报告', desc: '单个 HTML 文件，可直接打开或转发' },
+        md: { title: 'Markdown 报告', desc: '纯文本，便于粘贴到文档或笔记' },
+        json: { title: '结构化数据', desc: '完整的解析结果，供程序读取' },
+      },
+    },
+    analysis: {
+      tabs: '深度解析内容', tab: { overview: '总览', shots: '分镜', remake: '复刻', export: '导出' },
+      summary: '全片摘要', hook: '开场', style: '风格', basedOn: '依据镜头', noOverview: '本次没有生成全片摘要，请参阅「待确认」，或重新解析。',
+      pacing: '镜头节奏', shotCount: '镜头数', avgShot: '平均时长', cutsPerMinute: '每分钟切数', pacingClass: '节奏类型',
+      pacingClasses: { calm: '舒缓', steady: '平稳', dynamic: '动感', fast: '快切', variable: '变速' },
+      segmentBar: '镜头时间轴，点击跳转', shotBarLabel: '镜头 {index}，{start} 到 {end}', cutDensity: '每 {seconds} 秒的切镜密度',
+      pending: '待确认', pendingCount: '{count} 项待确认', nothingPending: '没有需要确认的项。', viewPendingShots: '只看待确认的镜头',
+      toConfirm: '待确认', shotN: '镜头 {index}', wholeVideo: '全片',
+      runInfo: '解析版本 {version} · 模型 {model} · 模型调用 {calls} 次 · 耗时 {seconds} 秒', budgetExhausted: '模型调用已用尽预算，部分内容可能缺失。', loadFailed: '无法加载深度解析结果',
+      all: '全部', filterProduction: '制作方式', onlyPending: '只看待确认', followPlayback: '跟随播放',
+      noShots: '没有符合条件的镜头。', expand: '展开详情', collapse: '收起', fiveDimensions: '五维描述',
+      notApplicable: '不适用', unavailable: '未能读取',
+      dimension: { subject: '主体', action: '动作', scene: '场景', composition: '构图', camera: '运镜' },
+      provenance: { measured: '测得', seen: '看图', summary: '汇总' },
+      provenanceHint: { measured: '由程序对画面直接测量得出', seen: '由视觉模型看关键帧后给出，可能有误', summary: '在以上内容基础上汇总得出' },
+      production: { live_action: '实拍', ai_video: 'AI 生成视频', avatar: '数字人口播', cg_3d: '3D 渲染', code_render: '代码/模板渲染', screen_capture: '屏幕录制/截图', still_motion: '静态图 + 推拉动效', static_hold: '静帧停留', anim_2d: '2D 动画', stop_motion: '定格动画', film_footage: '影视片段' },
+      productionHint: { live_action: '摄像机或手机拍下来的真实画面。', ai_video: '由文生视频、图生视频等模型生成的画面，不是拍出来的。', avatar: 'AI 驱动的虚拟人物在说话，常见于口播类视频。', cg_3d: 'Blender、C4D、虚幻引擎等软件渲染出的三维画面。', code_render: '用代码或模板做出的文字、图表、UI、PPT 式卡片和动态图形。', screen_capture: '电脑或手机屏幕的录制，或网页、软件界面的截图。', still_motion: '一张静态图片加上推、拉、摇、移的镜头动效（也叫 Ken Burns 效果）。', static_hold: '图片或卡片定格停留，画面中没有运动。', anim_2d: '手绘逐帧、Live2D、AE 角色动画等二维动画。', stop_motion: '用实物、黏土、纸偶逐帧拍摄出来的动画。', film_footage: '剪进来的电影、电视剧、短剧片段，常见于影视解说和混剪。' },
+      productionNote: '制作方式由程序先对画面做统计判断，再由视觉模型看图确认。定格动画、2D 动画和影视片段无法用像素统计判断，只由模型判断，更容易出错。',
+      transition: { cut: '硬切', jump: '跳切', flash: '闪白', fade: '淡入淡出', dissolve: '叠化', wipe: '划像', slide: '滑动', zoom: '缩放转场', whip: '甩镜', spin: '旋转', blur: '模糊转场', glitch: '故障特效', shake: '抖动', effect: '特效转场' },
+      camera: { static: '固定机位', static_with_subject_motion: '机位固定，画面中有物体在动', planar_zoom_pan: '平面推拉摇移', handheld_like: '手持感', smooth_move: '平滑运镜' },
+      legendTitle: '制作方式说明', legendToggle: '这些名称是什么意思？',
+      pendingHint: '待确认是系统自己标出的疑点：某个镜头的某一维模型没能读出来，或全片摘要没有生成。这里没有确认按钮，也没有保存状态：点击镜头时间可以跳到该处对照原片，判断后不用再回来处理；要补全这些项，可以重新解析。', pendingAction: '如何处理',
+      checklistHint: '这是复刻时的自查清单：每拍完或做完一个镜头就勾上，方便你看进度。勾选只存在当前页面，不会保存，刷新或关闭后清空；它不影响解析结果，也不会同步给别人。',
+    },
   },
   documentProgress: {
     "queueView": "队列任务",
@@ -4747,6 +4799,9 @@ export default {
         model: {
           max_concurrency: '后台任务（文档入库/富化）对单个模型的默认并发上限，按模型 ID 全副本共享。每次调用实时读取，修改后立即生效、无需重启。0 或负数表示关闭默认限制（各模型仍会尊重自身在模型管理里配置的上限）。仅影响后台任务，不影响交互式对话。'
         },
+        video: {
+          deep_analysis_enabled: '是否启用视频深度解析（镜头节奏、画面风格拆解与复刻方案）。默认关闭；关闭期间，解析方式为深度的上传或重新解析请求会被拒绝并提示改选标准解析，不会静默降级。修改后立即生效，无需重启。'
+        },
         asynq: {
           core_concurrency: '文档解析与手工重解析的每实例保底并发，可额外借用共享弹性池；修改后需重启。',
           postprocess_concurrency: '解析完成后的轻量收尾和富化扇出专用并发；修改后需重启。',
@@ -4778,6 +4833,9 @@ export default {
       keyLabels: {
         model: {
           max_concurrency: '模型默认并发上限'
+        },
+        video: {
+          deep_analysis_enabled: '启用视频深度解析'
         },
         asynq: {
           core_concurrency: '核心解析保底并发数',
@@ -7224,6 +7282,11 @@ export default {
         description: '用于音视频转写的默认选择。',
         none: '空间内没有可用的语音识别模型，音视频转写不可用。',
       },
+      deepVision: {
+        label: '深度解析视觉模型',
+        description: '视频深度解析逐镜看图时调用的视觉模型。需要支持一次传入多张图片，并能关闭思考。',
+        none: '未设置，视频深度解析使用各知识库自己的视觉模型；知识库也没开多模态时，深度解析无法运行。',
+      },
     },
     hints: {
       workspace: '使用空间设置。',
@@ -7232,6 +7295,15 @@ export default {
       followChat: '未设置，跟随默认对话模型：{name}',
       staleFallback: '所选模型已删除或不可用，当前回退到：{name}',
       staleNone: '所选模型已删除或不可用，且没有可回退的模型。',
+      deepFollowsKnowledgeBase: '未设置，视频深度解析使用各知识库自己的视觉模型；知识库也没开多模态时，深度解析无法运行。',
+      deepStale: '所选模型已删除或不可用，请重新选择；未重选前深度解析会改用各知识库自己的视觉模型。',
+    },
+    deepCheck: {
+      placeholder: '未设置（使用各知识库的视觉模型）', button: '检测这个模型', needsModel: '先选择一个模型才能检测。检测会真实调用一次模型，产生一次费用。',
+      scope: '只检测模型本身。媒体处理容器里是否装有 rea-video，要在部署验收时确认。', failed: '检测失败：{message}',
+      checks: { usable: '模型可调用', multi_image: '一次传入多张图', thinking_off: '可以关闭思考' },
+      status: { ok: '通过', warn: '注意', fail: '未通过' },
+      detail: { no_endpoint: '模型没有配置接口地址或密钥', unreachable: '无法连接到模型接口', bad_endpoint: '接口地址不正确', empty_answer: '模型没有返回内容', no_switch: '这个模型没有关闭思考的开关，深度解析可能更慢', still_thinking: '已发送关闭思考，但模型仍在输出思考内容，深度解析可能更慢' },
     },
     webSearch: {
       label: '默认搜索引擎',

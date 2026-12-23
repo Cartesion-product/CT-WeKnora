@@ -216,9 +216,12 @@
                     <div class="kb-settings-block">
                       <div class="section-header">
                         <h2 class="section-title">{{ t('videoKnowledge.parseTitle') }}</h2>
-                        <p class="section-desc">{{ t('videoKnowledge.framePipelineDescription') }}</p>
+                        <p class="section-desc">{{ videoModeState.selected === 'deep' ? t('videoKnowledge.mode.deep.dialogDescription') : t('videoKnowledge.framePipelineDescription') }}</p>
                       </div>
-                      <div class="settings-group">
+                      <VideoModeCards v-model="videoModeModel" :default-mode="videoModeState.defaultMode"
+                        :deep-reason="videoModeState.deepReason" :deep-cost="videoDeepCost" :can-configure="canConfigureDeep"
+                        @configure="openDeepSettings" />
+                      <div v-if="videoModeState.selected === 'standard'" class="settings-group">
                         <div class="setting-row">
                           <div class="setting-info"><label>{{ t('videoKnowledge.frameInterval') }}</label></div>
                           <div class="setting-control"><span class="setting-readonly-value">{{ videoConfig.frameIntervalSeconds }}</span></div>
@@ -712,7 +715,11 @@ import {
 } from '@/utils/imageProcessingConfig'
 import FolderPickerMenu, { type FolderOption } from './FolderPickerMenu.vue'
 import { folderOptionFromPath, sortFolderOptions } from '../folderTree'
-import type { KnowledgeProcessOverrides } from '@/types/knowledgeProcess'
+import type { KnowledgeProcessOverrides, VideoParseMode } from '@/types/knowledgeProcess'
+import VideoModeCards from '@/components/video/VideoModeCards.vue'
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
+import { useAuthStore } from '@/stores/auth'
+import { estimateDeepMinutes, parseModeForRequest, resolveModeCards } from '@/utils/videoParseMode'
 import type {
   UploadConfirmManualSource,
   UploadConfirmMode,
@@ -1016,6 +1023,38 @@ const videoOcrLanguageLabel = computed(() => {
   return key ? t(`videoKnowledge.${key}`) : videoConfig.value.ocrLanguage
 })
 
+// Parse mode. `videoModeChoice` is only set once the user clicks a card; until
+// then the card follows the context (library default for upload, last published
+// mode for reparse). It is reset on every open so a previous dialog's pick never
+// leaks into the next one.
+const capabilities = useDeploymentCapabilitiesStore()
+const authStore = useAuthStore()
+const videoModeChoice = ref<VideoParseMode | undefined>(undefined)
+// The cards read the effective mode and write an explicit choice.
+const videoModeModel = computed<VideoParseMode>({
+  get: () => videoModeState.value.selected,
+  set: (mode) => { videoModeChoice.value = mode },
+})
+const videoModeState = computed(() => {
+  const cap = capabilities.capabilities['video.deep_analysis']
+  return resolveModeCards({
+    context: props.mode === 'reparse' ? 'reparse' : 'upload',
+    kbDefault: props.kbInfo?.video_config?.parse_mode,
+    selected: videoModeChoice.value,
+    lastPublished: props.reparsePreview?.lastPublishedMode,
+    // Fail open when the probe has not answered: the server still refuses a deep
+    // request it cannot run, with an error the user sees.
+    deepEnabled: cap ? cap.supported : true,
+  })
+})
+const canConfigureDeep = computed(() => authStore.isSystemAdmin)
+const videoDeepCost = computed(() => {
+  const videos = localFiles.value.filter(f => VIDEO_EXTENSIONS.includes((f.name.split('.').pop() || '').toLowerCase()))
+  if (!videos.length) return ''
+  return t('videoKnowledge.mode.deep.costBatch', { count: videos.length })
+})
+function openDeepSettings() { uiStore.openSettings('system') }
+
 const chunkingStrategyOptions = computed(() => [
   { label: t('knowledgeEditor.chunking.strategies.auto.label'), value: 'auto' },
   { label: t('knowledgeEditor.chunking.strategies.heading.label'), value: 'heading' },
@@ -1236,6 +1275,9 @@ function getSectionNavStatus(
 
 const canConfirm = computed(() => {
   if (props.mode === 'file' && batchItemCount.value === 0) return false
+  // Deep selected but unavailable: never fall back to standard on the user's
+  // behalf; they pick standard on the card, which clears this.
+  if (hasVideo.value && videoModeState.value.blocked) return false
   if (props.mode === 'manual' && !props.manualPreview?.content?.trim()) return false
   if (hasImages.value) {
     if (!uiState.value.multimodalConfig.enabled || !uiState.value.multimodalConfig.vllmModelId) {
@@ -1448,6 +1490,11 @@ function buildProcessOverrides(): KnowledgeProcessOverrides {
     }
   }
 
+  // Always send what the cards show, so a library default changed while this
+  // dialog was open cannot change what runs.
+  const mode = parseModeForRequest(videoModeState.value, hasVideo.value)
+  if (mode) overrides.video_parse_mode = mode
+
   return overrides
 }
 
@@ -1568,6 +1615,8 @@ watch(
     pendingFolderPaths.value = []
     destinationPickerVisible.value = false
     initFromKbInfo(props.kbInfo)
+    videoModeChoice.value = undefined
+    void capabilities.ensureLoaded(true)
     if (props.mode === 'reparse') {
       applyOverridesToState(props.reparsePreview?.processOverrides)
     }

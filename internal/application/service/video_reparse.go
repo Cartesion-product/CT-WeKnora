@@ -32,10 +32,24 @@ func (s *knowledgeService) reparseVideoKnowledge(ctx context.Context, knowledge 
 			return nil, err
 		}
 	}
+	// Resolve against whichever overrides this run will actually use: the
+	// ones just validated above, or — when this reparse carries none — the
+	// overrides already stored on the knowledge from a previous upload or
+	// reparse. Checked even when overrides is nil: the master switch is
+	// independent of this knowledge's own configuration, so "nothing new was
+	// sent" cannot be read as "already validated".
+	effectiveOverrides := overrides
+	if effectiveOverrides == nil {
+		effectiveOverrides, _ = knowledge.ProcessOverrides()
+	}
+	parseMode, err := ValidateVideoParseModeAllowed(ctx, kb, effectiveOverrides)
+	if err != nil {
+		return nil, err
+	}
 	runID := uuid.NewString()
 	previousRunID := ""
 	previousStatus := ""
-	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var asset types.VideoAsset
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 			Where("tenant_id = ? AND knowledge_id = ?", knowledge.TenantID, knowledge.ID).
@@ -55,7 +69,7 @@ func (s *knowledgeService) reparseVideoKnowledge(ctx context.Context, knowledge 
 		previousRunID, previousStatus = asset.CurrentRunID, asset.Status
 		run := types.VideoRun{ID: runID, TenantID: knowledge.TenantID,
 			KnowledgeID: knowledge.ID, ProcessorVersion: videoProcessorVersion,
-			Status: "queued", Stage: "queued", CreatedAt: time.Now()}
+			Status: "queued", Stage: "queued", ParseMode: parseMode, CreatedAt: time.Now()}
 		if err := tx.Create(&run).Error; err != nil {
 			return err
 		}

@@ -9,11 +9,7 @@ const docTemplate = `{
     "info": {
         "description": "{{escape .Description}}",
         "title": "{{.Title}}",
-        "termsOfService": "http://swagger.io/terms/",
-        "contact": {
-            "name": "WeKnora Github",
-            "url": "https://github.com/Tencent/WeKnora"
-        },
+        "contact": {},
         "version": "{{.Version}}"
     },
     "host": "{{.Host}}",
@@ -8816,6 +8812,430 @@ const docTemplate = `{
                 "x-agent-hint": "Imports a user-provided public web page or file URL as a source document; ingests asynchronously. Check knowledge.get_parse_progress."
             }
         },
+        "/knowledge-bases/{id}/knowledge/video-uploads": {
+            "post": {
+                "description": "受限 API Key 需目标库的 ingest 能力。默认继承库级解析方式。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "创建 MP4 分片上传会话",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "上传会话配置",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/internal_handler.videoUploadRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge-bases/{id}/knowledge/video-uploads/{upload_id}": {
+            "get": {
+                "description": "返回已上传的分片编号，可用于断点续传。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "读取视频上传会话",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传会话 ID",
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            },
+            "delete": {
+                "description": "删除未完成的上传会话与临时分片。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "取消未完成的视频上传",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传会话 ID",
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/complete": {
+            "post": {
+                "description": "合并所有分片，返回 knowledge_id 并提交异步解析任务。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "完成视频上传并提交解析",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传会话 ID",
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge-bases/{id}/knowledge/video-uploads/{upload_id}/parts/{part_number}": {
+            "put": {
+                "description": "请求体为原始二进制。分片从 1 编号，长度由会话返回的 part_size 决定。",
+                "consumes": [
+                    "application/octet-stream"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "上传视频分片",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "知识库 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "上传会话 ID",
+                        "name": "upload_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "description": "从 1 开始的分片序号",
+                        "name": "part_number",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "format": "binary",
+                        "description": "分片原始字节，不是 JSON 字符串或 Base64",
+                        "name": "part",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoUploadResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
         "/knowledge-bases/{id}/move-targets": {
             "get": {
                 "security": [
@@ -9900,14 +10320,6 @@ const docTemplate = `{
         },
         "/knowledge/batch-reparse": {
             "post": {
-                "security": [
-                    {
-                        "Bearer": []
-                    },
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
                 "description": "按 ID 列表批量重新解析单个知识库下的多个知识条目",
                 "consumes": [
                     "application/json"
@@ -9950,6 +10362,14 @@ const docTemplate = `{
                         }
                     }
                 },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "x-agent": {
                     "id": "knowledge.batch_reparse",
                     "label": "name",
@@ -10781,6 +11201,79 @@ const docTemplate = `{
                 }
             }
         },
+        "/knowledge/{id}/media-status": {
+            "get": {
+                "description": "run 对应当前处理任务；asset.active_run_id 标识已发布版本。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "查询视频解析状态",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoStatusResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
         "/knowledge/{id}/preview": {
             "get": {
                 "security": [
@@ -10832,15 +11325,7 @@ const docTemplate = `{
         },
         "/knowledge/{id}/reparse": {
             "post": {
-                "security": [
-                    {
-                        "Bearer": []
-                    },
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "description": "删除知识中现有的文档内容并重新解析，使用异步任务方式处理",
+                "description": "异步重新解析。视频可用 process_config.video_parse_mode 选择 standard 或 deep。",
                 "consumes": [
                     "application/json"
                 ],
@@ -10907,6 +11392,14 @@ const docTemplate = `{
                         }
                     }
                 },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
                 "x-agent": {
                     "id": "knowledge.reparse",
                     "label": "title",
@@ -10991,6 +11484,637 @@ const docTemplate = `{
                     "risk": "read"
                 },
                 "x-agent-hint": "Use when a document is stuck or failed: tells a stalled parse from a running one, names the failed stage."
+            }
+        },
+        "/knowledge/{id}/video": {
+            "get": {
+                "description": "优先返回已发布运行的分段、证据和关键帧。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "读取视频详情与证据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "起始偏移",
+                        "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 100,
+                        "description": "每页片段数",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "定位指定片段",
+                        "name": "segment_id",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoDetailResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/analysis": {
+            "get": {
+                "description": "按镜头分页。没有已发布的深度结果时返回 404。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "读取已发布的深度视频解析",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "minimum": 0,
+                        "type": "integer",
+                        "default": 0,
+                        "description": "起始偏移",
+                        "name": "offset",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 50,
+                        "description": "每页镜头数",
+                        "name": "limit",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoAnalysisPage"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/analysis/export": {
+            "get": {
+                "description": "ZIP、HTML、Markdown 文件或完整分析 JSON。",
+                "produces": [
+                    "application/zip",
+                    "text/html",
+                    "text/markdown",
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "导出深度视频分析报告",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "zip",
+                            "html",
+                            "md",
+                            "json"
+                        ],
+                        "type": "string",
+                        "default": "zip",
+                        "description": "导出格式",
+                        "name": "format",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/frame/{frame_id}": {
+            "get": {
+                "description": "外部服务可用具有目标库 retrieve 能力的 API Key。",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "读取已发布的 JPEG 关键帧",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键帧 ID",
+                        "name": "frame_id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/keyframes/{frame_id}": {
+            "get": {
+                "description": "使用 Bearer 登录会话或临时播放令牌。",
+                "produces": [
+                    "image/jpeg"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "读取播放器关键帧",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键帧 ID",
+                        "name": "frame_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "临时播放令牌",
+                        "name": "token",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "VideoPlaybackToken": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/playback-token": {
+            "post": {
+                "description": "需要用户 Bearer 登录会话。令牌约 5 分钟有效。",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "申请视频播放令牌",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/internal_handler.DataResponse"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/internal_handler.videoPlaybackResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    }
+                ]
+            }
+        },
+        "/knowledge/{id}/video/stream": {
+            "get": {
+                "description": "使用 Bearer 登录会话或临时播放令牌。支持 Range。",
+                "produces": [
+                    "video/mp4"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "播放原始视频",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "临时播放令牌",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "字节范围",
+                        "name": "Range",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "VideoPlaybackToken": []
+                    }
+                ]
+            },
+            "head": {
+                "description": "使用 Bearer 登录会话或临时播放令牌。支持 Range。",
+                "produces": [
+                    "video/mp4"
+                ],
+                "tags": [
+                    "视频上传与解析"
+                ],
+                "summary": "播放原始视频",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "视频知识条目 ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "临时播放令牌",
+                        "name": "token",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "字节范围",
+                        "name": "Range",
+                        "in": "header"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "206": {
+                        "description": "Partial Content",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "400": {
+                        "description": "参数或配置错误",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "401": {
+                        "description": "未认证",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "403": {
+                        "description": "权限不足",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    },
+                    "404": {
+                        "description": "资源不存在",
+                        "schema": {
+                            "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_errors.AppError"
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "Bearer": []
+                    },
+                    {
+                        "VideoPlaybackToken": []
+                    }
+                ]
             }
         },
         "/knowledgebase/{kb_id}/wiki/auto-fix": {
@@ -24822,75 +25946,6 @@ const docTemplate = `{
         }
     },
     "definitions": {
-        "github_com_Tencent_WeKnora_internal_types.MemorySubjectSummary": {
-            "type": "object",
-            "properties": {
-                "active_count": {
-                    "type": "integer"
-                },
-                "enabled": {
-                    "type": "boolean"
-                },
-                "id": {
-                    "type": "string"
-                },
-                "item_count": {
-                    "type": "integer"
-                },
-                "last_activity_at": {
-                    "type": "string"
-                },
-                "pending_count": {
-                    "type": "integer"
-                },
-                "principal_type": {
-                    "type": "string"
-                },
-                "subject_id": {
-                    "type": "string"
-                }
-            }
-        },
-        "internal_handler.AdminMemorySettingsRequest": {
-            "type": "object",
-            "required": [
-                "enabled"
-            ],
-            "properties": {
-                "enabled": {
-                    "type": "boolean",
-                    "example": false
-                }
-            }
-        },
-        "internal_handler.ListMemorySubjectsResponse": {
-            "type": "object",
-            "properties": {
-                "data": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.MemorySubjectSummary"
-                    }
-                },
-                "success": {
-                    "type": "boolean",
-                    "example": true
-                },
-                "total": {
-                    "type": "integer"
-                }
-            }
-        },
-        "internal_handler.MemoryAdminErrorResponse": {
-            "type": "object",
-            "properties": {
-                "error": {},
-                "success": {
-                    "type": "boolean",
-                    "example": false
-                }
-            }
-        },
         "github_com_Tencent_WeKnora_internal_agent_tools.AgentToolCatalog": {
             "type": "object",
             "properties": {
@@ -31767,6 +32822,10 @@ const docTemplate = `{
                     "description": "SummaryEnabled defaults to true when omitted for backward compatibility.",
                     "type": "boolean"
                 },
+                "video_parse_mode": {
+                    "description": "VideoParseMode overrides which parse mode (standard or deep) this one\nvideo upload or reparse uses. nil inherits the knowledge base's\nVideoConfig.ParseMode; an explicit \"standard\" must still override a\nknowledge base default of \"deep\" (and vice versa), so nil and an empty\nchoice cannot share one zero value here.",
+                    "type": "string"
+                },
                 "vlm_config": {
                     "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VLMConfig"
                 }
@@ -32535,6 +33594,35 @@ const docTemplate = `{
                 },
                 "write_mode": {
                     "description": "WriteMode is the workspace write mode.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.MemorySubjectSummary": {
+            "type": "object",
+            "properties": {
+                "active_count": {
+                    "type": "integer"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "item_count": {
+                    "type": "integer"
+                },
+                "last_activity_at": {
+                    "type": "string"
+                },
+                "pending_count": {
+                    "type": "integer"
+                },
+                "principal_type": {
+                    "type": "string"
+                },
+                "subject_id": {
                     "type": "string"
                 }
             }
@@ -37107,6 +38195,306 @@ const docTemplate = `{
                 }
             }
         },
+        "github_com_Tencent_WeKnora_internal_types.VideoAnalysisBudget": {
+            "type": "object",
+            "properties": {
+                "exhausted": {
+                    "type": "boolean"
+                },
+                "model_calls": {
+                    "type": "integer"
+                },
+                "request_bytes": {
+                    "type": "integer"
+                },
+                "wall_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoAnalysisOverview": {
+            "type": "object",
+            "properties": {
+                "citations": {
+                    "description": "Citations are shot indexes the summary relies on; an overview that cites\na shot that does not exist is rejected.",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "highlights": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "hook": {
+                    "type": "string"
+                },
+                "provenance": {
+                    "type": "string"
+                },
+                "style": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoAnalysisPacing": {
+            "type": "object",
+            "properties": {
+                "avg_shot_s": {
+                    "type": "number"
+                },
+                "class": {
+                    "type": "string"
+                },
+                "cut_density": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                },
+                "cuts_per_minute": {
+                    "type": "number"
+                },
+                "max_shot_s": {
+                    "type": "number"
+                },
+                "median_shot_s": {
+                    "type": "number"
+                },
+                "min_shot_s": {
+                    "type": "number"
+                },
+                "shot_count": {
+                    "type": "integer"
+                },
+                "window_s": {
+                    "type": "number"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoAsset": {
+            "type": "object",
+            "properties": {
+                "active_run_id": {
+                    "type": "string"
+                },
+                "audio_codec": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "current_run_id": {
+                    "type": "string"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "failure_code": {
+                    "type": "string"
+                },
+                "has_audio": {
+                    "type": "boolean"
+                },
+                "height": {
+                    "type": "integer"
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "mime": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "tenant_id": {
+                    "type": "integer"
+                },
+                "updated_at": {
+                    "type": "string"
+                },
+                "video_codec": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoDimension": {
+            "type": "object",
+            "properties": {
+                "measured": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "not_applicable": {
+                    "description": "NotApplicable is set instead of leaving the dimension empty.",
+                    "type": "string"
+                },
+                "seen": {
+                    "type": "object",
+                    "additionalProperties": {}
+                },
+                "unavailable": {
+                    "description": "Unavailable records that the model was asked and gave no usable answer\n(call failed, budget spent, no keyframe). It is an explicit state, not a\nsilent hole; the coverage gate decides whether the run still publishes.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoEvidence": {
+            "type": "object",
+            "properties": {
+                "end_ms": {
+                    "type": "integer"
+                },
+                "evidence_id": {
+                    "type": "string"
+                },
+                "frame_ms": {
+                    "type": "integer"
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "modality": {
+                    "type": "string"
+                },
+                "model_version": {
+                    "type": "string"
+                },
+                "processing_run_id": {
+                    "type": "string"
+                },
+                "segment_id": {
+                    "type": "string"
+                },
+                "start_ms": {
+                    "type": "integer"
+                },
+                "tenant_id": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoKeyframe": {
+            "type": "object",
+            "properties": {
+                "frame_ms": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "processing_run_id": {
+                    "type": "string"
+                },
+                "segment_id": {
+                    "type": "string"
+                },
+                "tenant_id": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoProcessConfig": {
+            "type": "object",
+            "properties": {
+                "frame_interval_seconds": {
+                    "type": "integer"
+                },
+                "max_frames": {
+                    "type": "integer"
+                },
+                "ocr_language": {
+                    "type": "string"
+                },
+                "parse_mode": {
+                    "description": "ParseMode is this knowledge base's default video parse mode: \"standard\"\nor \"deep\". Empty reads as standard, which matches every row written\nbefore this field existed, so no migration is needed for old data.",
+                    "type": "string"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoRun": {
+            "type": "object",
+            "properties": {
+                "completed_windows": {
+                    "type": "integer"
+                },
+                "created_at": {
+                    "type": "string"
+                },
+                "failure_code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "string"
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "parse_mode": {
+                    "description": "ParseMode is frozen at run-creation time (upload, reparse, or clone) so\na later change to the knowledge base's default, or a mid-flight retry,\ncannot silently change which pipeline this run uses. Empty reads as\nstandard, matching every run created before this field existed.",
+                    "type": "string"
+                },
+                "processor_version": {
+                    "type": "string"
+                },
+                "published_at": {
+                    "type": "string"
+                },
+                "stage": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "tenant_id": {
+                    "type": "integer"
+                },
+                "total_windows": {
+                    "type": "integer"
+                }
+            }
+        },
+        "github_com_Tencent_WeKnora_internal_types.VideoSegment": {
+            "type": "object",
+            "properties": {
+                "chunk_id": {
+                    "type": "string"
+                },
+                "end_ms": {
+                    "type": "integer"
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "processing_run_id": {
+                    "type": "string"
+                },
+                "segment_id": {
+                    "type": "string"
+                },
+                "start_ms": {
+                    "type": "integer"
+                },
+                "tenant_id": {
+                    "type": "integer"
+                }
+            }
+        },
         "github_com_Tencent_WeKnora_internal_types.VolumeMountConfig": {
             "type": "object",
             "properties": {
@@ -38394,6 +39782,18 @@ const docTemplate = `{
                 },
                 "type": {
                     "type": "string"
+                }
+            }
+        },
+        "internal_handler.AdminMemorySettingsRequest": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },
@@ -40331,6 +41731,24 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_handler.ListMemorySubjectsResponse": {
+            "type": "object",
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.MemorySubjectSummary"
+                    }
+                },
+                "success": {
+                    "type": "boolean",
+                    "example": true
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
         "internal_handler.ListOrganizationSharedAgentsResponse": {
             "type": "object",
             "properties": {
@@ -40592,6 +42010,16 @@ const docTemplate = `{
                     "items": {
                         "type": "string"
                     }
+                }
+            }
+        },
+        "internal_handler.MemoryAdminErrorResponse": {
+            "type": "object",
+            "properties": {
+                "error": {},
+                "success": {
+                    "type": "boolean",
+                    "example": false
                 }
             }
         },
@@ -42825,6 +44253,10 @@ const docTemplate = `{
                 },
                 "process_config": {
                     "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeProcessOverrides"
+                },
+                "video_parse_mode": {
+                    "description": "VideoParseMode (\"standard\" or \"deep\") applies to the videos in this batch\nonly and is merged into each video's own settings. Omit it to let each\nvideo use its stored choice or the knowledge base default.",
+                    "type": "string"
                 }
             }
         },
@@ -43457,6 +44889,255 @@ const docTemplate = `{
                 }
             }
         },
+        "internal_handler.videoAnalysisPage": {
+            "type": "object",
+            "properties": {
+                "budget": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisBudget"
+                },
+                "duration_ms": {
+                    "type": "integer"
+                },
+                "engine_commit": {
+                    "type": "string"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "next_offset": {
+                    "type": "integer"
+                },
+                "overview": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisOverview"
+                },
+                "pacing": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAnalysisPacing"
+                },
+                "pacing_version": {
+                    "type": "string"
+                },
+                "pending": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handler.videoAnalysisPending"
+                    }
+                },
+                "processor_version": {
+                    "type": "string"
+                },
+                "run_id": {
+                    "type": "string"
+                },
+                "schema": {
+                    "type": "string"
+                },
+                "shot_count": {
+                    "type": "integer"
+                },
+                "shots": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/internal_handler.videoAnalysisShot"
+                    }
+                }
+            }
+        },
+        "internal_handler.videoAnalysisPending": {
+            "type": "object",
+            "properties": {
+                "dimension": {
+                    "type": "string"
+                },
+                "end_ms": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "shot": {
+                    "type": "integer"
+                },
+                "start_ms": {
+                    "type": "integer"
+                }
+            }
+        },
+        "internal_handler.videoAnalysisShot": {
+            "type": "object",
+            "properties": {
+                "camera_motion": {
+                    "type": "string"
+                },
+                "description": {
+                    "description": "Description is the model's shot description. Empty when the model gave\nnone; Provenance says which it is.",
+                    "type": "string"
+                },
+                "description_provenance": {
+                    "type": "string"
+                },
+                "dimensions": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoDimension"
+                    }
+                },
+                "end_ms": {
+                    "type": "integer"
+                },
+                "index": {
+                    "type": "integer"
+                },
+                "keyframe_ms": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "production": {
+                    "type": "string"
+                },
+                "prompt": {
+                    "description": "Prompt is composed from the shot's own readings; the remake tab and the\nexport both show it, so it is built in one place.",
+                    "type": "string"
+                },
+                "segment_id": {
+                    "type": "string"
+                },
+                "start_ms": {
+                    "type": "integer"
+                },
+                "style": {
+                    "description": "Style holds optional lighting and grade readings for the style card.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoDimension"
+                    }
+                },
+                "thumbnail_id": {
+                    "type": "string"
+                },
+                "transition": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handler.videoDetailResponse": {
+            "type": "object",
+            "properties": {
+                "asset": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAsset"
+                },
+                "evidences": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoEvidence"
+                    }
+                },
+                "keyframes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoKeyframe"
+                    }
+                },
+                "next_offset": {
+                    "type": "integer"
+                },
+                "run": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoRun"
+                },
+                "segments": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoSegment"
+                    }
+                }
+            }
+        },
+        "internal_handler.videoPlaybackResponse": {
+            "type": "object",
+            "properties": {
+                "expires_at": {
+                    "type": "string"
+                },
+                "token": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handler.videoStatusResponse": {
+            "type": "object",
+            "properties": {
+                "asset": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoAsset"
+                },
+                "process_status": {
+                    "type": "string"
+                },
+                "run": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.VideoRun"
+                },
+                "upload_status": {
+                    "type": "string"
+                }
+            }
+        },
+        "internal_handler.videoUploadRequest": {
+            "type": "object",
+            "required": [
+                "file_name",
+                "mime",
+                "size"
+            ],
+            "properties": {
+                "file_name": {
+                    "type": "string"
+                },
+                "folder_path": {
+                    "type": "string"
+                },
+                "mime": {
+                    "type": "string"
+                },
+                "process_config": {
+                    "$ref": "#/definitions/github_com_Tencent_WeKnora_internal_types.KnowledgeProcessOverrides"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "tag_ids": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "internal_handler.videoUploadResponse": {
+            "type": "object",
+            "properties": {
+                "completed_parts": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "knowledge_id": {
+                    "type": "string"
+                },
+                "part_size": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "upload_id": {
+                    "type": "string"
+                }
+            }
+        },
         "internal_handler_session.AttachmentUpload": {
             "type": "object",
             "properties": {
@@ -43916,6 +45597,12 @@ const docTemplate = `{
             "type": "apiKey",
             "name": "Authorization",
             "in": "header"
+        },
+        "VideoPlaybackToken": {
+            "description": "通过视频播放令牌接口获得的临时令牌，仅适用于浏览器播放和对应关键帧路由",
+            "type": "apiKey",
+            "name": "token",
+            "in": "query"
         }
     }
 }`
@@ -43926,8 +45613,8 @@ var SwaggerInfo = &swag.Spec{
 	Host:             "",
 	BasePath:         "/api/v1",
 	Schemes:          []string{},
-	Title:            "WeKnora API",
-	Description:      "WeKnora 知识库管理系统 API 文档",
+	Title:            "识渊 SenseDeep API",
+	Description:      "识渊 SenseDeep 知识库 API 文档",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

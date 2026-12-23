@@ -29,6 +29,11 @@ function fixture(kbInfo: any) {
       if (name === '@/stores/chatResources') return { useChatResourcesStore: () => ({}) }
       if (name === '@/stores/editorResources') return { useEditorResourcesStore: () => ({}) }
       if (name === '@/stores/ui') return { useUIStore: () => ({}) }
+      if (name === '@/stores/auth') return { useAuthStore: () => ({ isSystemAdmin: false }) }
+      if (name === '@/stores/deploymentCapabilities') {
+        return { useDeploymentCapabilitiesStore: () => ({ capabilities: {}, ensureLoaded: async () => {} }) }
+      }
+      if (name === '@/utils/videoParseMode') return require('../../../utils/videoParseMode.ts')
       if (name === '@/api/knowledge-base') return { mergeImageActions: () => ({ ocr: { on: [] } }) }
       if (name === '@/utils/imageProcessingConfig') return imageProcessingConfig
       return { default: {} }

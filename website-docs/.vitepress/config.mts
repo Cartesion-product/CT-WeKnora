@@ -81,13 +81,11 @@ function tokenize(text: string): string[] {
   return tokens
 }
 
-const repo = 'https://github.com/Tencent/WeKnora'
-
 export default withMermaid(
   defineConfig({
-    title: 'WeKnora',
-    titleTemplate: ':title · WeKnora 文档',
-    description: 'WeKnora（维娜拉）官方文档：部署、配置、功能说明、API 参考与二次开发',
+    title: '识渊 SenseDeep',
+    titleTemplate: ':title · 识渊 SenseDeep',
+    description: '识渊 SenseDeep 文档：部署、配置、功能说明与 API 参考',
     lang: 'zh-CN',
     base: '/docs/',
     cleanUrls: true,
@@ -101,10 +99,10 @@ export default withMermaid(
     },
 
     head: [
-      ['link', { rel: 'icon', href: '/docs/favicon.ico', type: 'image/x-icon' }],
+      ['link', { rel: 'icon', href: '/docs/sensedeep.svg', type: 'image/svg+xml' }],
       ['meta', { name: 'theme-color', content: '#101f38' }],
       ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:title', content: 'WeKnora 文档' }],
+      ['meta', { property: 'og:title', content: '识渊 SenseDeep 文档' }],
       [
         'meta',
         {
@@ -129,7 +127,7 @@ export default withMermaid(
 
     themeConfig: {
       logoLink: { link: '/', target: '_self' },
-      siteTitle: 'WeKnora',
+      siteTitle: '识渊 SenseDeep',
 
       nav: [],
 
@@ -137,8 +135,6 @@ export default withMermaid(
       weknoraScreenshotSizes: readScreenshotSizes(resolve(root, 'public/screenshots')),
 
       sidebar,
-
-      socialLinks: [{ icon: 'github', link: repo }],
 
       outline: { level: [2, 3], label: '本页目录' },
 
@@ -152,11 +148,6 @@ export default withMermaid(
       lastUpdated: {
         text: '最后更新',
         formatOptions: { dateStyle: 'medium', timeStyle: undefined },
-      },
-
-      editLink: {
-        pattern: `${repo}/edit/main/website-docs/:path`,
-        text: '在 GitHub 上编辑此页',
       },
 
       search: {
@@ -188,8 +179,7 @@ export default withMermaid(
       },
 
       footer: {
-        message: `基于 WeKnora ${repoVersionLabel} 源码整理 · MIT License`,
-        copyright: '© Tencent WeKnora',
+        message: '识渊 SenseDeep 文档 · MIT License',
       },
     },
 

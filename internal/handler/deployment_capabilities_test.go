@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Tencent/WeKnora/internal/media"
 	"github.com/Tencent/WeKnora/internal/sandbox"
 	"github.com/stretchr/testify/require"
 )
@@ -98,6 +99,24 @@ func readFrontendDeploymentCapabilityKeys() ([]string, error) {
 		keys = append(keys, line)
 	}
 	return keys, nil
+}
+
+// The deep-analysis switch is flipped by an admin at runtime, so the capability
+// must follow the live value rather than the startup snapshot, and a disabled
+// switch must carry a reason the upload dialog can show.
+func TestDeepAnalysisCapabilityFollowsLiveSwitch(t *testing.T) {
+	t.Cleanup(media.ClearDeepAnalysisEnabledOverride)
+	snapshot := BuildDeploymentCapabilities("standard", DeploymentFeatureAvailability{})
+
+	media.SetDeepAnalysisEnabled(false)
+	off := overlayLiveDockerSandboxCapability(snapshot).Capabilities["video.deep_analysis"]
+	require.False(t, off.Supported)
+	require.Equal(t, "deep_analysis_disabled", off.Reason)
+
+	media.SetDeepAnalysisEnabled(true)
+	on := overlayLiveDockerSandboxCapability(snapshot).Capabilities["video.deep_analysis"]
+	require.True(t, on.Supported)
+	require.Empty(t, on.Reason)
 }
 
 func TestHostSandboxCapabilityFollowsAvailability(t *testing.T) {

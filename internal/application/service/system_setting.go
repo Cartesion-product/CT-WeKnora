@@ -19,6 +19,7 @@ import (
 
 	"github.com/Tencent/WeKnora/internal/config"
 	"github.com/Tencent/WeKnora/internal/logger"
+	"github.com/Tencent/WeKnora/internal/media"
 	"github.com/Tencent/WeKnora/internal/models/limiter"
 	"github.com/Tencent/WeKnora/internal/sandbox"
 	"github.com/Tencent/WeKnora/internal/types"
@@ -134,6 +135,21 @@ var registry = map[string]settingSpec{
 		Category: "security",
 		Description: "是否允许 Docker 沙箱后端。本机 docker.sock 等同宿主机 root，默认关闭。" +
 			"仅系统管理员可打开；打开后立即生效，无需重启。私有化单机且已挂载 daemon socket，或配置了带 TLS 的远程 tcp:// 时再启用。",
+	},
+	// video.deep_analysis_enabled is the instance-wide master switch for the
+	// deep video parse mode (rea-video based shot detection and per-shot
+	// analysis). Off by default: a knowledge base can still be set to "deep"
+	// as its default, but every upload/reparse resolving to deep is rejected
+	// with an explicit error while this is off — never silently downgraded
+	// to standard. See docs/design/2026-11-26-video-deep-analysis-upgrade.md.
+	"video.deep_analysis_enabled": {
+		Type:     "bool",
+		EnvName:  media.DeepAnalysisEnabledEnv,
+		Default:  false,
+		Category: "video",
+		Description: "是否启用视频深度解析（脚本结构、镜头节奏、画面风格拆解与复刻方案）。默认关闭；" +
+			"关闭期间，解析出深度模式的上传或重新解析请求将被拒绝并提示改选标准解析，不会静默降级。" +
+			"修改后立即生效，无需重启。",
 	},
 	"auth.registration_mode": {
 		Type:     "string",
@@ -431,6 +447,7 @@ func (s *systemSettingService) preload(ctx context.Context) {
 	s.applySSRFWhitelist(ctx)
 	s.applyModelMaxConcurrency(ctx)
 	s.applyDockerBackendEnabled(ctx)
+	s.applyVideoDeepAnalysisEnabled(ctx)
 }
 
 // encodeDefault produces the JSONB encoding for a spec's built-in
@@ -526,6 +543,8 @@ func (s *systemSettingService) dispatchSideEffects(ctx context.Context, changedK
 		s.applyModelMaxConcurrency(ctx)
 	case sandbox.DockerBackendEnabledSettingKey:
 		s.applyDockerBackendEnabled(ctx)
+	case media.DeepAnalysisEnabledSettingKey:
+		s.applyVideoDeepAnalysisEnabled(ctx)
 	}
 }
 
@@ -573,6 +592,12 @@ func (s *systemSettingService) applyDockerBackendEnabled(ctx context.Context) {
 	enabled := s.GetBool(ctx, sandbox.DockerBackendEnabledSettingKey, sandbox.DockerBackendEnabledEnv, false)
 	sandbox.SetDockerBackendEnabled(enabled)
 	logger.Infof(ctx, "[system_settings] sandbox.docker_enabled applied (enabled=%v)", enabled)
+}
+
+func (s *systemSettingService) applyVideoDeepAnalysisEnabled(ctx context.Context) {
+	enabled := s.GetBool(ctx, media.DeepAnalysisEnabledSettingKey, media.DeepAnalysisEnabledEnv, false)
+	media.SetDeepAnalysisEnabled(enabled)
+	logger.Infof(ctx, "[system_settings] video.deep_analysis_enabled applied (enabled=%v)", enabled)
 }
 
 // publishChange fans the change out to peers. Best-effort: a Redis

@@ -538,6 +538,10 @@
             <h2>{{ $t('videoKnowledge.parseTitle') }}</h2>
             <p class="section-description">{{ $t('videoKnowledge.parseDescription') }}</p>
           </div>
+          <VideoModeCards v-model="formData.videoConfig.parseMode" :default-mode="formData.videoConfig.parseMode"
+            :deep-reason="deepReasonForSettings" :can-configure="authStore.isSystemAdmin"
+            :label="$t('videoKnowledge.mode.defaultGroupLabel')" @configure="uiStore.openSettings('system')" />
+          <p class="section-description video-default-note">{{ $t('videoKnowledge.mode.defaultNote') }}</p>
           <div class="settings-group">
             <div class="setting-row">
               <div class="setting-info"><label>{{ $t('videoKnowledge.frameInterval') }}</label></div>
@@ -678,7 +682,7 @@ async function loadImageAttrSchema(kbId: string) {
 }
 import { updateKBConfig, type KBModelConfigRequest } from '@/api/initialization'
 import { useChatResourcesStore } from '@/stores/chatResources'
-import { selectInitialModelId } from '@/utils/modelDefaults'
+import { resolveSavedChatModelId, selectInitialModelId } from '@/utils/modelDefaults'
 import { copyWithToast } from '@/utils/clipboard'
 import { useEditorResourcesStore } from '@/stores/editorResources'
 import { useUIStore } from '@/stores/ui'
@@ -696,6 +700,9 @@ import DataSourceSettings from './settings/DataSourceSettings.vue'
 import KnowledgeBaseActivitySettings from './settings/KnowledgeBaseActivitySettings.vue'
 import ImagePipelineSettings from './ImagePipelineSettings.vue'
 import { useI18n } from 'vue-i18n'
+import VideoModeCards from '@/components/video/VideoModeCards.vue'
+import { useDeploymentCapabilitiesStore } from '@/stores/deploymentCapabilities'
+import type { VideoParseMode } from '@/types/knowledgeProcess'
 import AssistantActionButton from '@/components/assistant/AssistantActionButton.vue'
 
 const uiStore = useUIStore()
@@ -703,6 +710,12 @@ const authStore = useAuthStore()
 const chatResources = useChatResourcesStore()
 const editorResources = useEditorResourcesStore()
 const { t, te } = useI18n()
+const deploymentCapabilities = useDeploymentCapabilitiesStore()
+// Setting deep as a library default stays allowed while the instance switch is
+// off (the default only takes effect on later uploads); the cards just say why
+// deep cannot run right now.
+const deepReasonForSettings = computed(() =>
+  deploymentCapabilities.capabilities['video.deep_analysis']?.supported === false ? 'switch_off' as const : '')
 
 // The attribute panel and the OCR conditions are both rendered from the
 // registry, in the operator's language: the registry supplies the wording and
@@ -796,6 +809,10 @@ const dsCount = ref(0)
 // only tenant Admin+ can mutate their share settings.
 const kbCreatorId = ref<string>('')
 const kbTenantId = ref<number>(0)
+const canValidateChatModelLocally = computed(() => allModels.value.length > 0 && (
+  editorMode.value === 'create' ||
+  kbTenantId.value === Number(authStore.currentTenantId || 0)
+))
 
 // Backend gate for /knowledge-bases/:id/shares (POST/PUT/DELETE) is
 // g.OwnedKBOrAdmin(): only the KB creator or tenant Admin+ may mutate
@@ -1025,7 +1042,7 @@ const initFormData = (type: 'document' | 'faq' = 'document') => {
       modelId: '',
       language: ''
     },
-    videoConfig: { frameIntervalSeconds: 15, maxFrames: 120, ocrLanguage: 'chi_sim+eng' },
+    videoConfig: { frameIntervalSeconds: 15, maxFrames: 120, ocrLanguage: 'chi_sim+eng', parseMode: 'standard' as VideoParseMode },
     nodeExtractConfig: {
       enabled: false,
       text: '',
@@ -1134,6 +1151,10 @@ const loadKBData = async (
 
     // 设置表单数据
     const kbType = (kb.type as 'document' | 'faq') || 'document'
+    const savedChatModelId = kb.summary_model_id || ''
+    const resolvedChatModelId = canValidateChatModelLocally.value
+      ? resolveSavedChatModelId(savedChatModelId, allModels.value)
+      : null
     formData.value = {
       type: kbType,
       name: kb.name || '',
@@ -1143,7 +1164,7 @@ const loadKBData = async (
         questionIndexMode: kb.faq_config?.question_index_mode || 'separate'
       },
       modelConfig: {
-        llmModelId: kb.summary_model_id || '',
+        llmModelId: resolvedChatModelId ?? savedChatModelId,
         embeddingModelId: kb.embedding_model_id || '',
         wikiSynthesisModelId: kb.wiki_config?.synthesis_model_id || ''
       },
@@ -1202,7 +1223,9 @@ const loadKBData = async (
       videoConfig: {
         frameIntervalSeconds: kb.video_config?.frame_interval_seconds ?? 15,
         maxFrames: kb.video_config?.max_frames ?? 120,
-        ocrLanguage: kb.video_config?.ocr_language || 'chi_sim+eng'
+        ocrLanguage: kb.video_config?.ocr_language || 'chi_sim+eng',
+        // Libraries written before deep mode existed have no field: read as standard.
+        parseMode: (kb.video_config?.parse_mode === 'deep' ? 'deep' : 'standard') as VideoParseMode
       },
       nodeExtractConfig: {
         enabled: kb.extract_config?.enabled || false,
@@ -1536,11 +1559,16 @@ const validateForm = (): boolean => {
     return false
   }
 
-  if (!formData.value.modelConfig.llmModelId) {
+  const savedChatModelId = formData.value.modelConfig.llmModelId
+  const chatModelId = canValidateChatModelLocally.value
+    ? resolveSavedChatModelId(savedChatModelId, allModels.value)
+    : savedChatModelId
+  if (!chatModelId) {
     MessagePlugin.warning(t('knowledgeEditor.messages.summaryRequired'))
     currentSection.value = 'models'
     return false
   }
+  formData.value.modelConfig.llmModelId = chatModelId
 
   // 验证多模态配置（如果启用）
   if (formData.value.multimodalConfig.enabled && !formData.value.multimodalConfig.vllmModelId) {
@@ -1658,7 +1686,8 @@ const buildSubmitData = () => {
   data.video_config = {
     frame_interval_seconds: formData.value.videoConfig.frameIntervalSeconds,
     max_frames: formData.value.videoConfig.maxFrames,
-    ocr_language: formData.value.videoConfig.ocrLanguage
+    ocr_language: formData.value.videoConfig.ocrLanguage,
+    parse_mode: formData.value.videoConfig.parseMode
   }
 
   // storage_backend_id is authoritative. Keep provider projection for old clients
@@ -1994,6 +2023,7 @@ const modalShell = useModalShell({
 
 // 监听弹窗打开/关闭
 watch(() => props.visible, async (newVal) => {
+  if (newVal) void deploymentCapabilities.ensureLoaded(true)
   const generation = ++kbEditorLoadGeneration
   if (newVal) {
     // 打开弹窗时，先重置状态

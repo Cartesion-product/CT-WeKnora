@@ -6,6 +6,7 @@ services:
       args:
         WEKNORA_VERSION: ${WEKNORA_VERSION:-latest}
         GOPROXY: ${GOPROXY:-https://goproxy.cn}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
     env_file: .env
     environment:
       WEKNORA_MEDIA_WORKER_EXTERNAL: "1"
@@ -46,6 +47,7 @@ services:
       args:
         WEKNORA_VERSION: ${WEKNORA_VERSION:-latest}
         GOPROXY: ${GOPROXY:-https://goproxy.cn}
+        PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}
     entrypoint: ["bash", "/source/scripts/docker-entrypoint.sh"]
     command: ["bash", "/source/deploy/run-app-source.sh"]
     env_file: .env
@@ -98,6 +100,7 @@ services:
       - "${FRONTEND_PORT:-8900}:80"
     volumes:
       - /home/chitong_application/CT-WeKnora/frontend:/source/frontend:ro
+      - /home/chitong_application/CT-WeKnora/website-docs/.vitepress/dist:/usr/share/nginx/html/docs:ro
       - /home/chitong_application/CT-WeKnora/deploy:/source/deploy:ro
     depends_on:
       app:

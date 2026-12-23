@@ -4972,12 +4972,51 @@ func (s *knowledgeService) ProcessKnowledgeListReparse(ctx context.Context, t *a
 	ctx = context.WithValue(ctx, types.TenantInfoContextKey, tenant)
 
 	outcome, err := runKnowledgeListReparseSubmissions(ids, func(id string) error {
-		_, err := s.ReparseKnowledge(ctx, id, payload.ProcessConfig)
+		overrides, err := s.batchReparseOverrides(ctx, payload, id)
+		if err != nil {
+			return err
+		}
+		_, err = s.ReparseKnowledge(ctx, id, overrides)
 		return err
 	})
 	logger.Infof(ctx, "Knowledge list reparse task finished: %d submitted, %d failed",
 		outcome.Submitted, outcome.Failed)
 	return err
+}
+
+// batchReparseOverrides picks the overrides one batch item is reparsed with.
+// A batch parse-mode choice is merged into a video's own stored overrides
+// rather than replacing them; everything else uses the batch's process config.
+func (s *knowledgeService) batchReparseOverrides(
+	ctx context.Context, payload types.KnowledgeListReparsePayload, id string,
+) (*types.KnowledgeProcessOverrides, error) {
+	if payload.VideoParseMode == nil {
+		return payload.ProcessConfig, nil
+	}
+	k, err := s.repo.GetKnowledgeByID(ctx, payload.TenantID, id)
+	if err != nil {
+		return nil, err
+	}
+	if !IsVideoType(k.FileType) {
+		return payload.ProcessConfig, nil
+	}
+	return withVideoParseMode(k, payload.ProcessConfig, *payload.VideoParseMode), nil
+}
+
+// withVideoParseMode returns the overrides for a video reparse with the parse
+// mode set: base if the batch carried a full config, otherwise the video's
+// already-stored overrides. The input is never modified.
+func withVideoParseMode(k *types.Knowledge, base *types.KnowledgeProcessOverrides, mode string) *types.KnowledgeProcessOverrides {
+	src := base
+	if src == nil {
+		src, _ = k.ProcessOverrides()
+	}
+	out := types.KnowledgeProcessOverrides{}
+	if src != nil {
+		out = *src
+	}
+	out.VideoParseMode = &mode
+	return &out
 }
 
 type knowledgeListReparseOutcome struct {

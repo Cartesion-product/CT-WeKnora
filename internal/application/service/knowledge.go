@@ -715,22 +715,39 @@ func (s *knowledgeService) fillVideoListInfo(ctx context.Context, tenantID uint6
 		Find(&assets).Error; err != nil {
 		return err
 	}
-	runIDs := make([]string, 0, len(assets))
+	runIDs := make([]string, 0, len(assets)*2)
+	activeRun := make(map[string]string, len(assets))  // published run id -> knowledge id
+	currentRun := make(map[string]string, len(assets)) // newest run id -> knowledge id
 	for _, asset := range assets {
 		byID[asset.KnowledgeID].Video = &types.VideoListInfo{DurationMS: asset.DurationMS, Status: asset.Status}
 		if asset.CurrentRunID != "" {
 			runIDs = append(runIDs, asset.CurrentRunID)
+			currentRun[asset.CurrentRunID] = asset.KnowledgeID
+		}
+		if asset.ActiveRunID != "" {
+			runIDs = append(runIDs, asset.ActiveRunID)
+			activeRun[asset.ActiveRunID] = asset.KnowledgeID
 		}
 	}
 	if len(runIDs) > 0 {
 		var runs []types.VideoRun
-		if err := s.db.WithContext(ctx).Where("tenant_id = ? AND id IN ?", tenantID, runIDs).
+		// Select explicitly: analysis_json can be large and the list never needs it.
+		if err := s.db.WithContext(ctx).
+			Select("id", "knowledge_id", "stage", "parse_mode").
+			Where("tenant_id = ? AND id IN ?", tenantID, runIDs).
 			Find(&runs).Error; err != nil {
 			return err
 		}
 		for _, run := range runs {
-			if row := byID[run.KnowledgeID]; row != nil && row.Video != nil {
+			row := byID[run.KnowledgeID]
+			if row == nil || row.Video == nil {
+				continue
+			}
+			if currentRun[run.ID] == run.KnowledgeID {
 				row.Video.Stage = run.Stage
+			}
+			if activeRun[run.ID] == run.KnowledgeID {
+				row.Video.ParseMode = run.ParseMode
 			}
 		}
 	}
